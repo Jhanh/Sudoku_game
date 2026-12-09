@@ -43,9 +43,7 @@
    ========================================================= */
 .daily-left-panel {
   flex: 0 0 364px;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(125, 211, 252, 0.26) 0%, transparent 58%),
-    linear-gradient(155deg, #172554 0%, #1d4ed8 52%, #0284c7 100%);
+  background: var(--daily-panel-grad);
   border-radius: 24px;
   padding: 24px 24px 22px;
   color: #ffffff;
@@ -95,6 +93,35 @@
     radial-gradient(circle at 50% 42%, rgba(125, 211, 252, 0.36) 0%, transparent 62%),
     linear-gradient(155deg, #172554 0%, #1d4ed8 48%, #0891b2 100%);
   box-shadow: 0 14px 32px rgba(8, 145, 178, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Harmonize Daily Trophy Stage with Active Zodiac Sign on Non-None Tiers */
+[data-zodiac]:not([data-zodiac="default"]) .daily-left-panel[data-tier="bronze"] {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(251, 191, 36, 0.22) 0%, transparent 56%),
+    var(--daily-panel-grad);
+  box-shadow: 0 12px 28px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+[data-zodiac]:not([data-zodiac="default"]) .daily-left-panel[data-tier="silver"] {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(226, 232, 240, 0.28) 0%, transparent 58%),
+    var(--daily-panel-grad);
+  box-shadow: 0 12px 28px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-zodiac]:not([data-zodiac="default"]) .daily-left-panel[data-tier="gold"] {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(253, 224, 71, 0.3) 0%, transparent 60%),
+    var(--daily-panel-grad);
+  box-shadow: 0 12px 30px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+[data-zodiac]:not([data-zodiac="default"]) .daily-left-panel[data-tier="platinum"] {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.3) 0%, transparent 62%),
+    var(--daily-panel-grad);
+  box-shadow: 0 14px 32px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .daily-month-header {
@@ -337,7 +364,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #1e40af;
+  background: var(--primary-dark, #1e40af);
   border: 2px solid #ffffff;
   display: flex;
   align-items: center;
@@ -426,8 +453,8 @@
 }
 
 [data-theme="dark"] .daily-right-panel {
-  background: rgba(22, 35, 58, 0.9);
-  border-color: rgba(148, 163, 184, 0.18);
+  background: var(--surface-glass);
+  border-color: var(--border);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -485,9 +512,9 @@
 
 [data-theme="dark"] .daily-cell,
 [data-theme="dark"] .daily-day-cell {
-  background: #1e293b;
-  border-color: #334155;
-  color: #e2e8f0;
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+  color: var(--text);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
@@ -509,15 +536,15 @@
 
 .daily-cell:not(.empty):not(.future):hover,
 .daily-day-cell:not(.empty):not(.future):hover {
-  border-color: #93c5fd;
-  background: #eff6ff;
+  border-color: var(--primary-light);
+  background: var(--primary-bg);
   transform: translateY(-1px);
 }
 
 [data-theme="dark"] .daily-cell:not(.empty):not(.future):hover,
 [data-theme="dark"] .daily-day-cell:not(.empty):not(.future):hover {
-  border-color: #60a5fa;
-  background: #24334c;
+  border-color: var(--primary);
+  background: var(--primary-bg);
 }
 
 /* Won Cell Porcelain Amber Tint */
@@ -536,8 +563,8 @@
 /* Today's Unplayed Cell */
 .daily-cell.today-unplayed,
 .daily-day-cell.today-unplayed {
-  background: linear-gradient(135deg, #5294FA 0%, #3B82F6 100%);
-  border-color: #3B82F6;
+  background: var(--primary-grad);
+  border-color: var(--primary);
   color: #ffffff;
   font-weight: 800;
   animation: pulseToday 2.2s infinite ease-in-out;
@@ -545,32 +572,32 @@
 
 [data-theme="dark"] .daily-cell.today-unplayed,
 [data-theme="dark"] .daily-day-cell.today-unplayed {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  border-color: #60a5fa;
+  background: var(--primary-grad);
+  border-color: var(--primary-light);
   color: #ffffff;
 }
 
 @keyframes pulseToday {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55);
+    box-shadow: 0 0 0 0 var(--primary-ring);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0);
+    box-shadow: 0 0 0 5px transparent;
   }
 }
 
 /* Selected Cell Crisp Ring */
 .daily-cell.selected,
 .daily-day-cell.selected {
-  border-color: var(--primary, #3B82F6);
-  box-shadow: 0 0 0 2px var(--primary, #3B82F6);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
   z-index: 1;
 }
 
 [data-theme="dark"] .daily-cell.selected,
 [data-theme="dark"] .daily-day-cell.selected {
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 2px #60a5fa;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .daily-cell.future,
@@ -611,7 +638,7 @@
 /* Bottom Selected Day Detail Card */
 .daily-detail-card {
   width: 100%;
-  background: #f4f8fc;
+  background: var(--surface-subtle, #f4f8fc);
   border: 1px solid var(--border, #e2e8f0);
   border-radius: 16px;
   padding: 15px 18px;
@@ -621,8 +648,8 @@
 }
 
 [data-theme="dark"] .daily-detail-card {
-  background: #162238;
-  border-color: #2a3b56;
+  background: var(--bg-primary);
+  border-color: var(--border);
 }
 
 .daily-detail-header-row {
@@ -679,8 +706,8 @@
 }
 
 [data-theme="dark"] .daily-detail-stat-item {
-  background: rgba(30, 41, 59, 0.85);
-  border-color: #334155;
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .daily-detail-stat-item:hover {
@@ -708,9 +735,10 @@
 
 .daily-btn-play {
   width: 100%;
-  background: linear-gradient(180deg, #5294FA 0%, #3B82F6 100%);
+  background: var(--primary-grad);
+  background-color: var(--primary);
   color: #ffffff;
-  border: 1px solid rgba(59, 130, 246, 0.6);
+  border: 1px solid var(--primary-ring);
   border-radius: 12px;
   padding: 11px 20px;
   margin-top: 2px;
@@ -721,19 +749,19 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 3px 0 #2563EB, 0 6px 14px rgba(59, 130, 246, 0.22);
+  box-shadow: 0 3px 0 var(--primary-lip), 0 6px 14px var(--primary-shadow);
   transition: all 0.18s ease;
 }
 
 .daily-btn-play:hover:not(:disabled) {
-  background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  background: var(--primary-grad-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 0 #2563EB, 0 8px 18px rgba(59, 130, 246, 0.28);
+  box-shadow: 0 4px 0 var(--primary-lip), 0 8px 18px var(--primary-shadow);
 }
 
 .daily-btn-play:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #2563EB, 0 3px 8px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 1px 0 var(--primary-lip), 0 3px 8px var(--primary-shadow);
 }
 
 .daily-btn-play:disabled {

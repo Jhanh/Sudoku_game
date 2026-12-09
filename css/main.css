@@ -14,6 +14,16 @@
   --primary-color: #3B82F6;
   --primary-light: #93C5FD;
   --primary-bg: #EAF3FF;
+  --primary-grad: linear-gradient(180deg, #5294FA 0%, #3B82F6 100%);
+  --primary-grad-hover: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  --primary-lip: #2563EB;
+  --primary-shadow: rgba(59, 130, 246, 0.24);
+  --primary-ring: rgba(59, 130, 246, 0.36);
+  --nav-active-bg: linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(219, 234, 254, 0.88) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1e3a8a 0%, #2563eb 52%, #7c3aed 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(37, 99, 235, 0.32), 0 6px 12px -4px rgba(124, 58, 237, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #3B82F6;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(125, 211, 252, 0.26) 0%, transparent 58%), linear-gradient(155deg, #172554 0%, #1d4ed8 52%, #0284c7 100%);
   --accent: #8B5CF6;
   --success: #10B981;
   --error: #EF4444;
@@ -60,8 +70,8 @@
   --shadow-porcelain: 0 10px 26px -6px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --shadow-porcelain-hover: 0 16px 34px -8px rgba(15, 23, 42, 0.1), 0 4px 12px rgba(37, 99, 235, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.98);
   --key-lip: #CBD5E1;
-  --shadow-tactile-key: 0 3px 0 #CBD5E1, 0 5px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --shadow-tactile-key-hover: 0 3px 0 #93C5FD, 0 7px 15px rgba(37, 99, 235, 0.12), inset 0 1px 0 #FFFFFF;
+  --shadow-tactile-key: 0 3px 0 var(--key-lip), 0 5px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --shadow-tactile-key-hover: 0 3px 0 var(--primary-light), 0 7px 15px var(--primary-shadow), inset 0 1px 0 #FFFFFF;
   --shadow-tactile-key-active: 0 1px 0 #94A3B8, 0 2px 4px rgba(15, 23, 42, 0.06), inset 0 1px 2px rgba(15, 23, 42, 0.06);
 
   /* Ambient Pastel Glows & Architectural Ring Curves */
@@ -81,6 +91,16 @@
   --primary-color: #60A5FA;
   --primary-light: #93C5FD;
   --primary-bg: rgba(59, 130, 246, 0.16);
+  --primary-grad: linear-gradient(180deg, #5294FA 0%, #3B82F6 100%);
+  --primary-grad-hover: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  --primary-lip: #1D4ED8;
+  --primary-shadow: rgba(37, 99, 235, 0.34);
+  --primary-ring: rgba(96, 165, 250, 0.42);
+  --nav-active-bg: linear-gradient(180deg, rgba(37, 99, 235, 0.28) 0%, rgba(30, 64, 175, 0.24) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1e3a8a 0%, #2563eb 52%, #7c3aed 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(37, 99, 235, 0.42), 0 6px 12px -4px rgba(124, 58, 237, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #3B82F6;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(125, 211, 252, 0.26) 0%, transparent 58%), linear-gradient(155deg, #172554 0%, #1d4ed8 52%, #0284c7 100%);
   --accent: #A78BFA;
   --success: #34D399;
   --error: #F87171;
@@ -121,11 +141,11 @@
   --shadow: 0 12px 32px -6px rgba(2, 6, 23, 0.55), 0 2px 8px rgba(2, 6, 23, 0.35);
   --shadow-sm: 0 2px 6px rgba(2, 6, 23, 0.35);
   --shadow-porcelain: 0 12px 28px -6px rgba(2, 6, 23, 0.52), 0 2px 8px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --shadow-porcelain-hover: 0 18px 36px -8px rgba(2, 6, 23, 0.68), 0 4px 14px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-porcelain-hover: 0 18px 36px -8px rgba(2, 6, 23, 0.68), 0 4px 14px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --key-lip: #09101E;
-  --shadow-tactile-key: 0 3px 0 #09101E, 0 6px 14px rgba(2, 6, 23, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-tactile-key-hover: 0 3px 0 #1E3A8A, 0 7px 16px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --shadow-tactile-key-active: 0 1px 0 #09101E, 0 2px 4px rgba(2, 6, 23, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-tactile-key: 0 3px 0 var(--key-lip), 0 6px 14px rgba(2, 6, 23, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-tactile-key-hover: 0 3px 0 var(--primary-lip), 0 7px 16px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-tactile-key-active: 0 1px 0 var(--key-lip), 0 2px 4px rgba(2, 6, 23, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.35);
 
   /* Soft Aurora Ambient Radial Accents & Twilight Ring Curves */
   --bg-ambient:
@@ -133,6 +153,934 @@
     radial-gradient(circle at 88% 86%, rgba(139, 92, 246, 0.11) 0%, transparent 50%),
     radial-gradient(circle at 82% 44%, rgba(45, 212, 191, 0.07) 0%, transparent 44%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%2338BDF8' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%2394A3B8' stroke-opacity='0.045' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23A78BFA' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%2394A3B8' stroke-opacity='0.04' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%232DD4BF' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* =========================================================================
+   12 ZODIAC GLOBAL THEME PALETTES (LIGHT & DARK, NON-OVERLAPPING SPECTRUM)
+   ========================================================================= */
+
+/* ----- 1. Aries (Coral Dawn) ----- */
+[data-zodiac="aries"] {
+  --primary: #E05246;
+  --primary-dark: #C43B30;
+  --primary-color: #E05246;
+  --primary-light: #FCA5A5;
+  --primary-bg: #FFF0EE;
+  --primary-grad: linear-gradient(180deg, #ED6A5E 0%, #E05246 100%);
+  --primary-grad-hover: linear-gradient(180deg, #E05246 0%, #C43B30 100%);
+  --primary-lip: #B83227;
+  --primary-shadow: rgba(224, 82, 70, 0.24);
+  --primary-ring: rgba(224, 82, 70, 0.38);
+  --accent: #F97316;
+  --bg: #FFF7F5;
+  --bg-primary: #FDEEEB;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 248, 246, 0.94) 100%);
+  --surface-subtle: #FDEEEB;
+  --border: #F3DDD9;
+  --border-strong: #E6C4BE;
+  --board-border: #EEDAD6;
+  --highlight-row: #FDF0ED;
+  --highlight-num: #FAD6CE;
+  --selected: #F7BEB3;
+  --cell-user: #2E5A88;
+  --pause-bg: rgba(255, 247, 245, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 241, 238, 0.96) 0%, rgba(254, 226, 220, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #991B1B 0%, #DC2626 48%, #F97316 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(220, 38, 38, 0.32), 0 6px 12px -4px rgba(249, 115, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #DC2626;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 186, 116, 0.28) 0%, transparent 58%), linear-gradient(155deg, #7F1D1D 0%, #C43B30 52%, #EA580C 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(248, 113, 113, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(249, 115, 22, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(251, 146, 60, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23E05246' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%239A3412' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F97316' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%239A3412' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FB923C' stroke-opacity='0.07' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="aries"] {
+  --primary: #F87171;
+  --primary-dark: #E05246;
+  --primary-color: #F87171;
+  --primary-light: #FCA5A5;
+  --primary-bg: rgba(248, 113, 113, 0.16);
+  --primary-grad: linear-gradient(180deg, #E85D51 0%, #C83E33 100%);
+  --primary-grad-hover: linear-gradient(180deg, #DC4A3E 0%, #B43025 100%);
+  --primary-lip: #991B1B;
+  --primary-shadow: rgba(224, 82, 70, 0.34);
+  --primary-ring: rgba(248, 113, 113, 0.44);
+  --accent: #FB923C;
+  --bg: #1A1013;
+  --bg-primary: #221519;
+  --surface: #28191E;
+  --surface-porcelain: linear-gradient(180deg, rgba(44, 28, 34, 0.94) 0%, rgba(35, 22, 27, 0.91) 100%);
+  --surface-glass: rgba(36, 22, 27, 0.88);
+  --surface-subtle: #311F25;
+  --surface-elevated: #3B262D;
+  --border: rgba(252, 165, 165, 0.16);
+  --border-strong: rgba(252, 165, 165, 0.28);
+  --board-border: rgba(252, 165, 165, 0.16);
+  --highlight-row: #311E24;
+  --highlight-num: #512832;
+  --selected: #7C2D36;
+  --cell-user: #93C5FD;
+  --pause-bg: rgba(26, 16, 19, 0.92);
+  --key-lip: #11090C;
+  --nav-active-bg: linear-gradient(180deg, rgba(224, 82, 70, 0.28) 0%, rgba(153, 27, 27, 0.26) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #991B1B 0%, #DC2626 48%, #F97316 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(220, 38, 38, 0.42), 0 6px 12px -4px rgba(249, 115, 22, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #DC2626;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 186, 116, 0.26) 0%, transparent 58%), linear-gradient(155deg, #69171B 0%, #B91C1C 52%, #DC4A25 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(248, 113, 113, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(249, 115, 22, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(251, 146, 60, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23F87171' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23FCA5A5' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23FB923C' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23FCA5A5' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FDBA74' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 2. Taurus (Emerald Sage) ----- */
+[data-zodiac="taurus"] {
+  --primary: #2E8B57;
+  --primary-dark: #216E43;
+  --primary-color: #2E8B57;
+  --primary-light: #86EFAC;
+  --primary-bg: #E8F8EF;
+  --primary-grad: linear-gradient(180deg, #3BA369 0%, #2E8B57 100%);
+  --primary-grad-hover: linear-gradient(180deg, #2E8B57 0%, #216E43 100%);
+  --primary-lip: #1B5E39;
+  --primary-shadow: rgba(46, 139, 87, 0.24);
+  --primary-ring: rgba(46, 139, 87, 0.36);
+  --accent: #10B981;
+  --bg: #F2FAF5;
+  --bg-primary: #E6F5EC;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(243, 252, 247, 0.94) 100%);
+  --surface-subtle: #E6F5EC;
+  --border: #D1E9DA;
+  --border-strong: #B5DAC4;
+  --board-border: #CEE7D8;
+  --highlight-row: #E7F5EC;
+  --highlight-num: #C5EBD4;
+  --selected: #9EE0BA;
+  --cell-user: #1E6B42;
+  --pause-bg: rgba(242, 250, 245, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(209, 250, 229, 0.88) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #14532D 0%, #15803D 52%, #10B981 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(21, 128, 61, 0.32), 0 6px 12px -4px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #15803D;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(110, 231, 183, 0.28) 0%, transparent 58%), linear-gradient(155deg, #064E3B 0%, #15803D 52%, #10B981 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(52, 211, 153, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(110, 231, 183, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%232E8B57' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23166534' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2310B981' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23166534' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%2334D399' stroke-opacity='0.07' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="taurus"] {
+  --primary: #34D399;
+  --primary-dark: #10B981;
+  --primary-color: #34D399;
+  --primary-light: #6EE7B7;
+  --primary-bg: rgba(52, 211, 153, 0.16);
+  --primary-grad: linear-gradient(180deg, #25965E 0%, #197848 100%);
+  --primary-grad-hover: linear-gradient(180deg, #1E8250 0%, #14633B 100%);
+  --primary-lip: #14532D;
+  --primary-shadow: rgba(16, 185, 129, 0.34);
+  --primary-ring: rgba(52, 211, 153, 0.42);
+  --accent: #6EE7B7;
+  --bg: #0D1914;
+  --bg-primary: #11221B;
+  --surface: #152A21;
+  --surface-porcelain: linear-gradient(180deg, rgba(24, 46, 36, 0.94) 0%, rgba(19, 37, 29, 0.91) 100%);
+  --surface-glass: rgba(19, 38, 30, 0.88);
+  --surface-subtle: #1B342A;
+  --surface-elevated: #224034;
+  --border: rgba(110, 231, 183, 0.16);
+  --border-strong: rgba(110, 231, 183, 0.28);
+  --board-border: rgba(110, 231, 183, 0.16);
+  --highlight-row: #182E25;
+  --highlight-num: #1D4A38;
+  --selected: #1E6B4B;
+  --cell-user: #6EE7B7;
+  --pause-bg: rgba(13, 25, 20, 0.92);
+  --key-lip: #07100C;
+  --nav-active-bg: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(20, 83, 45, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #14532D 0%, #15803D 52%, #10B981 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(21, 128, 61, 0.42), 0 6px 12px -4px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #15803D;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(110, 231, 183, 0.26) 0%, transparent 58%), linear-gradient(155deg, #064E3B 0%, #15803D 52%, #059669 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(52, 211, 153, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(110, 231, 183, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%2334D399' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%2386EFAC' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2310B981' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%2386EFAC' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%236EE7B7' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 3. Gemini (Honey Gold) ----- */
+[data-zodiac="gemini"] {
+  --primary: #D99316;
+  --primary-dark: #B5750C;
+  --primary-color: #D99316;
+  --primary-light: #FCD34D;
+  --primary-bg: #FEF6DF;
+  --primary-grad: linear-gradient(180deg, #E5A424 0%, #D99316 100%);
+  --primary-grad-hover: linear-gradient(180deg, #D99316 0%, #B5750C 100%);
+  --primary-lip: #9A6108;
+  --primary-shadow: rgba(217, 147, 22, 0.24);
+  --primary-ring: rgba(217, 147, 22, 0.38);
+  --accent: #F59E0B;
+  --bg: #FFFBF0;
+  --bg-primary: #FAF2DC;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 250, 238, 0.94) 100%);
+  --surface-subtle: #FAF2DC;
+  --border: #EFE2C0;
+  --border-strong: #E2CE9D;
+  --board-border: #ECE0C1;
+  --highlight-row: #FBF4DF;
+  --highlight-num: #F9E3A6;
+  --selected: #F5D276;
+  --cell-user: #9A6408;
+  --pause-bg: rgba(255, 251, 240, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #92400E 0%, #D97706 50%, #F59E0B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(217, 119, 6, 0.32), 0 6px 12px -4px rgba(245, 158, 11, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #B45309;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 224, 71, 0.3) 0%, transparent 58%), linear-gradient(155deg, #78350F 0%, #B45309 52%, #D97706 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.15) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(245, 158, 11, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(253, 224, 71, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23D99316' stroke-opacity='0.09' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%2392400E' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F59E0B' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%2392400E' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FBBF24' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="gemini"] {
+  --primary: #FBBF24;
+  --primary-dark: #D99316;
+  --primary-color: #FBBF24;
+  --primary-light: #FDE68A;
+  --primary-bg: rgba(251, 191, 36, 0.16);
+  --primary-grad: linear-gradient(180deg, #D98B14 0%, #B46C08 100%);
+  --primary-grad-hover: linear-gradient(180deg, #C97D0D 0%, #9A5B06 100%);
+  --primary-lip: #78350F;
+  --primary-shadow: rgba(217, 147, 22, 0.34);
+  --primary-ring: rgba(251, 191, 36, 0.44);
+  --accent: #FDE047;
+  --bg: #19150A;
+  --bg-primary: #221C0E;
+  --surface: #282111;
+  --surface-porcelain: linear-gradient(180deg, rgba(44, 37, 20, 0.94) 0%, rgba(35, 29, 15, 0.91) 100%);
+  --surface-glass: rgba(36, 30, 15, 0.88);
+  --surface-subtle: #312915;
+  --surface-elevated: #3B321A;
+  --border: rgba(253, 224, 71, 0.16);
+  --border-strong: rgba(253, 224, 71, 0.28);
+  --board-border: rgba(253, 224, 71, 0.16);
+  --highlight-row: #2C2514;
+  --highlight-num: #4F3D15;
+  --selected: #7C5812;
+  --cell-user: #FCD34D;
+  --pause-bg: rgba(25, 21, 10, 0.92);
+  --key-lip: #100D06;
+  --nav-active-bg: linear-gradient(180deg, rgba(217, 147, 22, 0.28) 0%, rgba(146, 64, 14, 0.26) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #92400E 0%, #D97706 50%, #F59E0B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(217, 119, 6, 0.42), 0 6px 12px -4px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #B45309;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 224, 71, 0.28) 0%, transparent 58%), linear-gradient(155deg, #713F12 0%, #A16207 52%, #CA8A04 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(245, 158, 11, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(253, 224, 71, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23FBBF24' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23FDE68A' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F59E0B' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23FDE68A' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FCD34D' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 4. Cancer (Moonlit Sky) ----- */
+[data-zodiac="cancer"] {
+  --primary: #3B82C4;
+  --primary-dark: #2A68A3;
+  --primary-color: #3B82C4;
+  --primary-light: #93C5FD;
+  --primary-bg: #EAF3FC;
+  --primary-grad: linear-gradient(180deg, #5299DA 0%, #3B82C4 100%);
+  --primary-grad-hover: linear-gradient(180deg, #3B82C4 0%, #2A68A3 100%);
+  --primary-lip: #22568A;
+  --primary-shadow: rgba(59, 130, 196, 0.24);
+  --primary-ring: rgba(59, 130, 196, 0.36);
+  --accent: #38BDF8;
+  --bg: #F2F7FC;
+  --bg-primary: #E7F0FA;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 249, 255, 0.94) 100%);
+  --surface-subtle: #E7F0FA;
+  --border: #D6E4F2;
+  --border-strong: #BDD4EB;
+  --board-border: #D2E1F0;
+  --highlight-row: #E8F1FA;
+  --highlight-num: #C6DFF8;
+  --selected: #A3CEF5;
+  --cell-user: #2563A6;
+  --pause-bg: rgba(242, 247, 252, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(240, 249, 255, 0.96) 0%, rgba(224, 242, 254, 0.88) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1E3A8A 0%, #2563EB 52%, #38BDF8 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(37, 99, 235, 0.32), 0 6px 12px -4px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #2563EB;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(186, 230, 253, 0.3) 0%, transparent 58%), linear-gradient(155deg, #172554 0%, #1D4ED8 52%, #0284C7 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(59, 130, 196, 0.11) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(125, 211, 252, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%233B82C4' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%231E40AF' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2338BDF8' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%231E40AF' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%237DD3FC' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="cancer"] {
+  --primary: #60A5FA;
+  --primary-dark: #3B82C4;
+  --primary-color: #60A5FA;
+  --primary-light: #BAE6FD;
+  --primary-bg: rgba(96, 165, 250, 0.16);
+  --primary-grad: linear-gradient(180deg, #4B92D6 0%, #2C6EB0 100%);
+  --primary-grad-hover: linear-gradient(180deg, #3B82C4 0%, #225891 100%);
+  --primary-lip: #1E3A8A;
+  --primary-shadow: rgba(59, 130, 196, 0.34);
+  --primary-ring: rgba(96, 165, 250, 0.44);
+  --accent: #38BDF8;
+  --bg: #0C1522;
+  --bg-primary: #111E30;
+  --surface: #15253B;
+  --surface-porcelain: linear-gradient(180deg, rgba(24, 41, 66, 0.94) 0%, rgba(18, 32, 52, 0.91) 100%);
+  --surface-glass: rgba(19, 34, 54, 0.88);
+  --surface-subtle: #1B2F4A;
+  --surface-elevated: #223A5C;
+  --border: rgba(147, 197, 253, 0.16);
+  --border-strong: rgba(147, 197, 253, 0.28);
+  --board-border: rgba(147, 197, 253, 0.16);
+  --highlight-row: #182940;
+  --highlight-num: #1D416D;
+  --selected: #235A96;
+  --cell-user: #7DD3FC;
+  --pause-bg: rgba(12, 21, 34, 0.92);
+  --key-lip: #070D17;
+  --nav-active-bg: linear-gradient(180deg, rgba(59, 130, 196, 0.28) 0%, rgba(30, 58, 138, 0.26) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1E3A8A 0%, #2563EB 52%, #38BDF8 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(37, 99, 235, 0.42), 0 6px 12px -4px rgba(56, 189, 248, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #2563EB;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(186, 230, 253, 0.28) 0%, transparent 58%), linear-gradient(155deg, #172554 0%, #1E40AF 52%, #0284C7 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.13) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(96, 165, 250, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(125, 211, 252, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%2360A5FA' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23BAE6FD' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2338BDF8' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23BAE6FD' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%237DD3FC' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 5. Leo (Royal Amber) ----- */
+[data-zodiac="leo"] {
+  --primary: #D96B27;
+  --primary-dark: #B95317;
+  --primary-color: #D96B27;
+  --primary-light: #FDBA74;
+  --primary-bg: #FFF1E6;
+  --primary-grad: linear-gradient(180deg, #E87D38 0%, #D96B27 100%);
+  --primary-grad-hover: linear-gradient(180deg, #D96B27 0%, #B95317 100%);
+  --primary-lip: #9C4210;
+  --primary-shadow: rgba(217, 107, 39, 0.24);
+  --primary-ring: rgba(217, 107, 39, 0.38);
+  --accent: #F59E0B;
+  --bg: #FFF7F0;
+  --bg-primary: #FCEEE2;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 248, 241, 0.94) 100%);
+  --surface-subtle: #FCEEE2;
+  --border: #F2DEC9;
+  --border-strong: #E4C7A9;
+  --board-border: #EEDBC8;
+  --highlight-row: #FDEFE3;
+  --highlight-num: #FAD6B4;
+  --selected: #F7BE88;
+  --cell-user: #A84A10;
+  --pause-bg: rgba(255, 247, 240, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 247, 237, 0.96) 0%, rgba(255, 237, 213, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #7C2D12 0%, #EA580C 52%, #F59E0B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(234, 88, 12, 0.32), 0 6px 12px -4px rgba(245, 158, 11, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #C2410C;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 186, 116, 0.3) 0%, transparent 58%), linear-gradient(155deg, #7C2D12 0%, #C2410C 52%, #EA580C 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(251, 146, 60, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(245, 158, 11, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(253, 186, 116, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23D96B27' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%237C2D12' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F59E0B' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%237C2D12' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FB923C' stroke-opacity='0.07' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="leo"] {
+  --primary: #FB923C;
+  --primary-dark: #D96B27;
+  --primary-color: #FB923C;
+  --primary-light: #FDBA74;
+  --primary-bg: rgba(251, 146, 60, 0.16);
+  --primary-grad: linear-gradient(180deg, #E06B22 0%, #C24E10 100%);
+  --primary-grad-hover: linear-gradient(180deg, #CE5B17 0%, #A63F0B 100%);
+  --primary-lip: #7C2D12;
+  --primary-shadow: rgba(217, 107, 39, 0.34);
+  --primary-ring: rgba(251, 146, 60, 0.44);
+  --accent: #FBBF24;
+  --bg: #1B120A;
+  --bg-primary: #24180E;
+  --surface: #2B1D11;
+  --surface-porcelain: linear-gradient(180deg, rgba(48, 32, 19, 0.94) 0%, rgba(38, 25, 15, 0.91) 100%);
+  --surface-glass: rgba(39, 26, 15, 0.88);
+  --surface-subtle: #352416;
+  --surface-elevated: #402C1B;
+  --border: rgba(253, 186, 116, 0.16);
+  --border-strong: rgba(253, 186, 116, 0.28);
+  --board-border: rgba(253, 186, 116, 0.16);
+  --highlight-row: #2F2014;
+  --highlight-num: #583518;
+  --selected: #8C4615;
+  --cell-user: #FDBA74;
+  --pause-bg: rgba(27, 18, 10, 0.92);
+  --key-lip: #120B06;
+  --nav-active-bg: linear-gradient(180deg, rgba(217, 107, 39, 0.28) 0%, rgba(124, 45, 18, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #7C2D12 0%, #EA580C 52%, #F59E0B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(234, 88, 12, 0.42), 0 6px 12px -4px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #C2410C;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(253, 186, 116, 0.28) 0%, transparent 58%), linear-gradient(155deg, #7C2D12 0%, #C2410C 52%, #D97706 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(251, 146, 60, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(245, 158, 11, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(253, 186, 116, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23FB923C' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23FDBA74' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F59E0B' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23FDBA74' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FDBA74' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 6. Virgo (Porcelain Mint) ----- */
+[data-zodiac="virgo"] {
+  --primary: #1F9D85;
+  --primary-dark: #157D69;
+  --primary-color: #1F9D85;
+  --primary-light: #5EEAD4;
+  --primary-bg: #E6F9F4;
+  --primary-grad: linear-gradient(180deg, #28B398 0%, #1F9D85 100%);
+  --primary-grad-hover: linear-gradient(180deg, #1F9D85 0%, #157D69 100%);
+  --primary-lip: #116656;
+  --primary-shadow: rgba(31, 157, 133, 0.24);
+  --primary-ring: rgba(31, 157, 133, 0.36);
+  --accent: #2DD4BF;
+  --bg: #F1FBF8;
+  --bg-primary: #E5F6F1;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(242, 252, 249, 0.94) 100%);
+  --surface-subtle: #E5F6F1;
+  --border: #CEEBE2;
+  --border-strong: #B1DDD0;
+  --board-border: #CAE8DF;
+  --highlight-row: #E6F7F2;
+  --highlight-num: #BFECE0;
+  --selected: #95DFCC;
+  --cell-user: #137663;
+  --pause-bg: rgba(241, 251, 248, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(240, 253, 250, 0.96) 0%, rgba(204, 251, 241, 0.88) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #115E59 0%, #0D9488 52%, #2DD4BF 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(13, 148, 136, 0.32), 0 6px 12px -4px rgba(45, 212, 191, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #0D9488;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(94, 234, 212, 0.28) 0%, transparent 58%), linear-gradient(155deg, #134E4A 0%, #0F766E 52%, #0D9488 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(45, 212, 191, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(13, 148, 136, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(94, 234, 212, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%231F9D85' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23115E59' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%232DD4BF' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23115E59' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%235EEAD4' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="virgo"] {
+  --primary: #2DD4BF;
+  --primary-dark: #1F9D85;
+  --primary-color: #2DD4BF;
+  --primary-light: #99F6E4;
+  --primary-bg: rgba(45, 212, 191, 0.16);
+  --primary-grad: linear-gradient(180deg, #1F9D85 0%, #0F766E 100%);
+  --primary-grad-hover: linear-gradient(180deg, #178973 0%, #115E59 100%);
+  --primary-lip: #134E4A;
+  --primary-shadow: rgba(13, 148, 136, 0.34);
+  --primary-ring: rgba(45, 212, 191, 0.44);
+  --accent: #5EEAD4;
+  --bg: #0A1918;
+  --bg-primary: #0F2322;
+  --surface: #132B29;
+  --surface-porcelain: linear-gradient(180deg, rgba(22, 49, 47, 0.94) 0%, rgba(17, 39, 37, 0.91) 100%);
+  --surface-glass: rgba(17, 40, 38, 0.88);
+  --surface-subtle: #183634;
+  --surface-elevated: #1E4340;
+  --border: rgba(94, 234, 212, 0.16);
+  --border-strong: rgba(94, 234, 212, 0.28);
+  --board-border: rgba(94, 234, 212, 0.16);
+  --highlight-row: #162E2C;
+  --highlight-num: #184E4A;
+  --selected: #167268;
+  --cell-user: #5EEAD4;
+  --pause-bg: rgba(10, 25, 24, 0.92);
+  --key-lip: #06100F;
+  --nav-active-bg: linear-gradient(180deg, rgba(13, 148, 136, 0.28) 0%, rgba(17, 94, 89, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #115E59 0%, #0D9488 52%, #2DD4BF 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(13, 148, 136, 0.42), 0 6px 12px -4px rgba(45, 212, 191, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #0D9488;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(94, 234, 212, 0.26) 0%, transparent 58%), linear-gradient(155deg, #134E4A 0%, #0F766E 52%, #0D9488 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(45, 212, 191, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(13, 148, 136, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(94, 234, 212, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%232DD4BF' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%2399F6E4' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2314B8A6' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%2399F6E4' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%235EEAD4' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 7. Libra (Rose Quartz) ----- */
+[data-zodiac="libra"] {
+  --primary: #D15688;
+  --primary-dark: #B13B6C;
+  --primary-color: #D15688;
+  --primary-light: #F9A8D4;
+  --primary-bg: #FDF0F6;
+  --primary-grad: linear-gradient(180deg, #E26B9B 0%, #D15688 100%);
+  --primary-grad-hover: linear-gradient(180deg, #D15688 0%, #B13B6C 100%);
+  --primary-lip: #962E5A;
+  --primary-shadow: rgba(209, 86, 136, 0.24);
+  --primary-ring: rgba(209, 86, 136, 0.36);
+  --accent: #F472B6;
+  --bg: #FDF4F8;
+  --bg-primary: #FAEAF2;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(254, 245, 249, 0.94) 100%);
+  --surface-subtle: #FAEAF2;
+  --border: #F0D6E3;
+  --border-strong: #E3BCCE;
+  --board-border: #ECD3E0;
+  --highlight-row: #FCECF4;
+  --highlight-num: #F8CFE3;
+  --selected: #F3B2D2;
+  --cell-user: #A32F61;
+  --pause-bg: rgba(253, 244, 248, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(253, 242, 248, 0.96) 0%, rgba(252, 231, 243, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #831843 0%, #DB2777 52%, #F472B6 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(219, 39, 119, 0.32), 0 6px 12px -4px rgba(244, 114, 182, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #DB2777;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(249, 168, 212, 0.3) 0%, transparent 58%), linear-gradient(155deg, #701A43 0%, #BE185D 52%, #DB2777 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(244, 114, 182, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(219, 39, 119, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(249, 168, 212, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23D15688' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23831843' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23F472B6' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23831843' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23F9A8D4' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="libra"] {
+  --primary: #F472B6;
+  --primary-dark: #D15688;
+  --primary-color: #F472B6;
+  --primary-light: #FBCFE8;
+  --primary-bg: rgba(244, 114, 182, 0.16);
+  --primary-grad: linear-gradient(180deg, #D94D86 0%, #B83269 100%);
+  --primary-grad-hover: linear-gradient(180deg, #C73E76 0%, #9E2657 100%);
+  --primary-lip: #831843;
+  --primary-shadow: rgba(219, 39, 119, 0.34);
+  --primary-ring: rgba(244, 114, 182, 0.44);
+  --accent: #F9A8D4;
+  --bg: #1A0F17;
+  --bg-primary: #231520;
+  --surface: #291825;
+  --surface-porcelain: linear-gradient(180deg, rgba(46, 27, 42, 0.94) 0%, rgba(36, 21, 33, 0.91) 100%);
+  --surface-glass: rgba(38, 22, 34, 0.88);
+  --surface-subtle: #331E2D;
+  --surface-elevated: #3E2537;
+  --border: rgba(249, 168, 212, 0.16);
+  --border-strong: rgba(249, 168, 212, 0.28);
+  --board-border: rgba(249, 168, 212, 0.16);
+  --highlight-row: #2F1C2A;
+  --highlight-num: #592646;
+  --selected: #8B2B63;
+  --cell-user: #F9A8D4;
+  --pause-bg: rgba(26, 15, 23, 0.92);
+  --key-lip: #11090F;
+  --nav-active-bg: linear-gradient(180deg, rgba(219, 39, 119, 0.28) 0%, rgba(131, 24, 67, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #831843 0%, #DB2777 52%, #F472B6 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(219, 39, 119, 0.42), 0 6px 12px -4px rgba(244, 114, 182, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #DB2777;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(249, 168, 212, 0.28) 0%, transparent 58%), linear-gradient(155deg, #701A43 0%, #BE185D 52%, #DB2777 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(244, 114, 182, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(219, 39, 119, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(249, 168, 212, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23F472B6' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23FBCFE8' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23DB2777' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23FBCFE8' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23F9A8D4' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 8. Scorpio (Ruby Burgundy) ----- */
+[data-zodiac="scorpio"] {
+  --primary: #B23A5A;
+  --primary-dark: #8F2844;
+  --primary-color: #B23A5A;
+  --primary-light: #FDA4AF;
+  --primary-bg: #FCEEEF;
+  --primary-grad: linear-gradient(180deg, #C74C6D 0%, #B23A5A 100%);
+  --primary-grad-hover: linear-gradient(180deg, #B23A5A 0%, #8F2844 100%);
+  --primary-lip: #7A1F38;
+  --primary-shadow: rgba(178, 58, 90, 0.24);
+  --primary-ring: rgba(178, 58, 90, 0.38);
+  --accent: #BE185D;
+  --bg: #FCF3F5;
+  --bg-primary: #F8E8EC;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(253, 244, 246, 0.94) 100%);
+  --surface-subtle: #F8E8EC;
+  --border: #EED5DC;
+  --border-strong: #DFBAC4;
+  --board-border: #EAD1D8;
+  --highlight-row: #FAEAEE;
+  --highlight-num: #F3CBD6;
+  --selected: #E9AEBE;
+  --cell-user: #4C3F91;
+  --pause-bg: rgba(252, 243, 245, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(255, 241, 244, 0.96) 0%, rgba(252, 224, 232, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #4C0519 0%, #9F1239 50%, #BE185D 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(159, 18, 57, 0.34), 0 6px 12px -4px rgba(190, 24, 93, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #9F1239;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(251, 113, 133, 0.28) 0%, transparent 58%), linear-gradient(155deg, #4C0519 0%, #881337 52%, #BE185D 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(225, 29, 72, 0.12) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(190, 24, 93, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(251, 113, 133, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23B23A5A' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%234C0519' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23BE185D' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%234C0519' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FB7185' stroke-opacity='0.07' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="scorpio"] {
+  --primary: #FB7185;
+  --primary-dark: #B23A5A;
+  --primary-color: #FB7185;
+  --primary-light: #FDA4AF;
+  --primary-bg: rgba(251, 113, 133, 0.16);
+  --primary-grad: linear-gradient(180deg, #C43E63 0%, #9F1239 100%);
+  --primary-grad-hover: linear-gradient(180deg, #B23255 0%, #881337 100%);
+  --primary-lip: #4C0519;
+  --primary-shadow: rgba(159, 18, 57, 0.36);
+  --primary-ring: rgba(251, 113, 133, 0.44);
+  --accent: #F43F5E;
+  --bg: #190D13;
+  --bg-primary: #22121A;
+  --surface: #28151F;
+  --surface-porcelain: linear-gradient(180deg, rgba(45, 24, 35, 0.94) 0%, rgba(35, 18, 27, 0.91) 100%);
+  --surface-glass: rgba(36, 19, 28, 0.88);
+  --surface-subtle: #321A26;
+  --surface-elevated: #3D202F;
+  --border: rgba(253, 164, 175, 0.16);
+  --border-strong: rgba(253, 164, 175, 0.28);
+  --board-border: rgba(253, 164, 175, 0.16);
+  --highlight-row: #2E1823;
+  --highlight-num: #552035;
+  --selected: #832245;
+  --cell-user: #C4B5FD;
+  --pause-bg: rgba(25, 13, 19, 0.92);
+  --key-lip: #10080C;
+  --nav-active-bg: linear-gradient(180deg, rgba(178, 58, 90, 0.3) 0%, rgba(136, 19, 55, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #4C0519 0%, #9F1239 50%, #BE185D 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(159, 18, 57, 0.44), 0 6px 12px -4px rgba(190, 24, 93, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #9F1239;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(251, 113, 133, 0.26) 0%, transparent 58%), linear-gradient(155deg, #4C0519 0%, #881337 52%, #BE185D 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(251, 113, 133, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(190, 24, 93, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(244, 63, 94, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23FB7185' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23FDA4AF' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%23BE185D' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23FDA4AF' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23FDA4AF' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 9. Sagittarius (Royal Lavender) ----- */
+[data-zodiac="sagittarius"] {
+  --primary: #7C52D9;
+  --primary-dark: #6239BC;
+  --primary-color: #7C52D9;
+  --primary-light: #C4B5FD;
+  --primary-bg: #F2ECFE;
+  --primary-grad: linear-gradient(180deg, #9169E8 0%, #7C52D9 100%);
+  --primary-grad-hover: linear-gradient(180deg, #7C52D9 0%, #6239BC 100%);
+  --primary-lip: #532EA6;
+  --primary-shadow: rgba(124, 82, 217, 0.24);
+  --primary-ring: rgba(124, 82, 217, 0.36);
+  --accent: #8B5CF6;
+  --bg: #F7F4FE;
+  --bg-primary: #EFE9FD;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 245, 255, 0.94) 100%);
+  --surface-subtle: #EFE9FD;
+  --border: #E1D6FA;
+  --border-strong: #CBB9F5;
+  --board-border: #DDD2F7;
+  --highlight-row: #F0EBFD;
+  --highlight-num: #DACCFB;
+  --selected: #C2ABF8;
+  --cell-user: #5B34B5;
+  --pause-bg: rgba(247, 244, 254, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(245, 243, 255, 0.96) 0%, rgba(237, 233, 254, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #3B0764 0%, #6D28D9 52%, #8B5CF6 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(109, 40, 217, 0.32), 0 6px 12px -4px rgba(139, 92, 246, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #6D28D9;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(196, 181, 253, 0.3) 0%, transparent 58%), linear-gradient(155deg, #3B0764 0%, #5B21B6 52%, #7C3AED 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(167, 139, 250, 0.15) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(124, 58, 237, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(196, 181, 253, 0.09) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%237C52D9' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%234C1D95' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%238B5CF6' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%234C1D95' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23C4B5FD' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="sagittarius"] {
+  --primary: #A78BFA;
+  --primary-dark: #7C52D9;
+  --primary-color: #A78BFA;
+  --primary-light: #DDD6FE;
+  --primary-bg: rgba(167, 139, 250, 0.16);
+  --primary-grad: linear-gradient(180deg, #8B5CF6 0%, #6D28D9 100%);
+  --primary-grad-hover: linear-gradient(180deg, #7C3AED 0%, #5B21B6 100%);
+  --primary-lip: #4C1D95;
+  --primary-shadow: rgba(124, 58, 237, 0.36);
+  --primary-ring: rgba(167, 139, 250, 0.44);
+  --accent: #C4B5FD;
+  --bg: #130F23;
+  --bg-primary: #1A1530;
+  --surface: #201A3B;
+  --surface-porcelain: linear-gradient(180deg, rgba(37, 30, 68, 0.94) 0%, rgba(29, 23, 54, 0.91) 100%);
+  --surface-glass: rgba(30, 24, 56, 0.88);
+  --surface-subtle: #282147;
+  --surface-elevated: #312857;
+  --border: rgba(196, 181, 253, 0.16);
+  --border-strong: rgba(196, 181, 253, 0.28);
+  --board-border: rgba(196, 181, 253, 0.16);
+  --highlight-row: #221C3B;
+  --highlight-num: #3D2B6F;
+  --selected: #5B3BA6;
+  --cell-user: #C4B5FD;
+  --pause-bg: rgba(19, 15, 35, 0.92);
+  --key-lip: #0C0917;
+  --nav-active-bg: linear-gradient(180deg, rgba(124, 82, 217, 0.3) 0%, rgba(91, 33, 182, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #3B0764 0%, #6D28D9 52%, #8B5CF6 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(109, 40, 217, 0.44), 0 6px 12px -4px rgba(139, 92, 246, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #6D28D9;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(196, 181, 253, 0.28) 0%, transparent 58%), linear-gradient(155deg, #3B0764 0%, #5B21B6 52%, #7C3AED 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(167, 139, 250, 0.13) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(124, 58, 237, 0.12) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(196, 181, 253, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23A78BFA' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23DDD6FE' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%238B5CF6' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23DDD6FE' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23C4B5FD' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 10. Capricorn (Alpine Slate) ----- */
+[data-zodiac="capricorn"] {
+  --primary: #4B6B8A;
+  --primary-dark: #37526D;
+  --primary-color: #4B6B8A;
+  --primary-light: #94A3B8;
+  --primary-bg: #EBF0F6;
+  --primary-grad: linear-gradient(180deg, #5F81A2 0%, #4B6B8A 100%);
+  --primary-grad-hover: linear-gradient(180deg, #4B6B8A 0%, #37526D 100%);
+  --primary-lip: #2B4258;
+  --primary-shadow: rgba(75, 107, 138, 0.24);
+  --primary-ring: rgba(75, 107, 138, 0.36);
+  --accent: #64748B;
+  --bg: #F3F6FA;
+  --bg-primary: #E8EEF5;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 247, 251, 0.94) 100%);
+  --surface-subtle: #E8EEF5;
+  --border: #D5E0EC;
+  --border-strong: #BCCCDF;
+  --board-border: #D1DCE8;
+  --highlight-row: #EAF0F6;
+  --highlight-num: #CDD9E6;
+  --selected: #B2C4D7;
+  --cell-user: #334E68;
+  --pause-bg: rgba(243, 246, 250, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(241, 245, 249, 0.96) 0%, rgba(226, 232, 240, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #0F172A 0%, #334155 52%, #64748B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(51, 65, 85, 0.32), 0 6px 12px -4px rgba(100, 116, 139, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #334155;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(203, 213, 225, 0.28) 0%, transparent 58%), linear-gradient(155deg, #0F172A 0%, #1E293B 52%, #475569 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(100, 116, 139, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(75, 107, 138, 0.11) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(148, 163, 184, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%234B6B8A' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23334155' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2364748B' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23334155' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%2394A3B8' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="capricorn"] {
+  --primary: #94A3B8;
+  --primary-dark: #64748B;
+  --primary-color: #94A3B8;
+  --primary-light: #CBD5E1;
+  --primary-bg: rgba(148, 163, 184, 0.18);
+  --primary-grad: linear-gradient(180deg, #5B7A99 0%, #3F5A75 100%);
+  --primary-grad-hover: linear-gradient(180deg, #4B6B8A 0%, #314860 100%);
+  --primary-lip: #1E293B;
+  --primary-shadow: rgba(100, 116, 139, 0.34);
+  --primary-ring: rgba(148, 163, 184, 0.44);
+  --accent: #CBD5E1;
+  --bg: #0F161F;
+  --bg-primary: #141E2B;
+  --surface: #182332;
+  --surface-porcelain: linear-gradient(180deg, rgba(29, 41, 58, 0.94) 0%, rgba(22, 32, 46, 0.91) 100%);
+  --surface-glass: rgba(23, 33, 47, 0.88);
+  --surface-subtle: #1F2D3D;
+  --surface-elevated: #27384C;
+  --border: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.3);
+  --board-border: rgba(148, 163, 184, 0.18);
+  --highlight-row: #1D2938;
+  --highlight-num: #2E4259;
+  --selected: #435D7A;
+  --cell-user: #CBD5E1;
+  --pause-bg: rgba(15, 22, 31, 0.92);
+  --key-lip: #090E14;
+  --nav-active-bg: linear-gradient(180deg, rgba(100, 116, 139, 0.3) 0%, rgba(51, 65, 85, 0.3) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #0F172A 0%, #334155 52%, #64748B 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(30, 41, 59, 0.48), 0 6px 12px -4px rgba(100, 116, 139, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #334155;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(203, 213, 225, 0.26) 0%, transparent 58%), linear-gradient(155deg, #0F172A 0%, #1E293B 52%, #475569 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(148, 163, 184, 0.12) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(100, 116, 139, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(203, 213, 225, 0.06) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%2394A3B8' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23CBD5E1' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2364748B' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23CBD5E1' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%2394A3B8' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 11. Aquarius (Aurora Cyan) ----- */
+[data-zodiac="aquarius"] {
+  --primary: #0E94B4;
+  --primary-dark: #0A748E;
+  --primary-color: #0E94B4;
+  --primary-light: #67E8F9;
+  --primary-bg: #E6F8FC;
+  --primary-grad: linear-gradient(180deg, #1AA9CB 0%, #0E94B4 100%);
+  --primary-grad-hover: linear-gradient(180deg, #0E94B4 0%, #0A748E 100%);
+  --primary-lip: #085F75;
+  --primary-shadow: rgba(14, 148, 180, 0.24);
+  --primary-ring: rgba(14, 148, 180, 0.36);
+  --accent: #06B6D4;
+  --bg: #F0FAFC;
+  --bg-primary: #E4F5F9;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(241, 251, 254, 0.94) 100%);
+  --surface-subtle: #E4F5F9;
+  --border: #CBEAF2;
+  --border-strong: #AEDBE8;
+  --board-border: #C7E7F0;
+  --highlight-row: #E6F6FA;
+  --highlight-num: #BEEAF5;
+  --selected: #93DCEF;
+  --cell-user: #0B6E87;
+  --pause-bg: rgba(240, 250, 252, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(236, 254, 255, 0.96) 0%, rgba(207, 250, 254, 0.88) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #164E63 0%, #0284C7 52%, #06B6D4 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(2, 132, 199, 0.32), 0 6px 12px -4px rgba(6, 182, 212, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #0284C7;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(103, 232, 249, 0.3) 0%, transparent 58%), linear-gradient(155deg, #164E63 0%, #0369A1 52%, #0891B2 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(6, 182, 212, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(2, 132, 199, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(103, 232, 249, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%230E94B4' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23164E63' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2306B6D4' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23164E63' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%2367E8F9' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="aquarius"] {
+  --primary: #38BDF8;
+  --primary-dark: #0E94B4;
+  --primary-color: #38BDF8;
+  --primary-light: #7DD3FC;
+  --primary-bg: rgba(56, 189, 248, 0.16);
+  --primary-grad: linear-gradient(180deg, #129FC0 0%, #02799E 100%);
+  --primary-grad-hover: linear-gradient(180deg, #0E8DAB 0%, #036382 100%);
+  --primary-lip: #164E63;
+  --primary-shadow: rgba(6, 182, 212, 0.34);
+  --primary-ring: rgba(56, 189, 248, 0.44);
+  --accent: #22D3EE;
+  --bg: #091820;
+  --bg-primary: #0E222D;
+  --surface: #122A37;
+  --surface-porcelain: linear-gradient(180deg, rgba(21, 47, 62, 0.94) 0%, rgba(16, 37, 49, 0.91) 100%);
+  --surface-glass: rgba(16, 38, 50, 0.88);
+  --surface-subtle: #173444;
+  --surface-elevated: #1D4053;
+  --border: rgba(103, 232, 249, 0.16);
+  --border-strong: rgba(103, 232, 249, 0.28);
+  --board-border: rgba(103, 232, 249, 0.16);
+  --highlight-row: #142D3B;
+  --highlight-num: #184C64;
+  --selected: #146E94;
+  --cell-user: #67E8F9;
+  --pause-bg: rgba(9, 24, 32, 0.92);
+  --key-lip: #051015;
+  --nav-active-bg: linear-gradient(180deg, rgba(6, 182, 212, 0.28) 0%, rgba(22, 78, 99, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #164E63 0%, #0284C7 52%, #06B6D4 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(2, 132, 199, 0.42), 0 6px 12px -4px rgba(6, 182, 212, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #0284C7;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(103, 232, 249, 0.28) 0%, transparent 58%), linear-gradient(155deg, #164E63 0%, #0369A1 52%, #0891B2 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.13) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(6, 182, 212, 0.11) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(103, 232, 249, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%2338BDF8' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23A5F3FC' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%2322D3EE' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23A5F3FC' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%2367E8F9' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+/* ----- 12. Pisces (Deep Indigo) ----- */
+[data-zodiac="pisces"] {
+  --primary: #4F63D2;
+  --primary-dark: #3B4DB4;
+  --primary-color: #4F63D2;
+  --primary-light: #A5B4FC;
+  --primary-bg: #ECEFFE;
+  --primary-grad: linear-gradient(180deg, #6477E0 0%, #4F63D2 100%);
+  --primary-grad-hover: linear-gradient(180deg, #4F63D2 0%, #3B4DB4 100%);
+  --primary-lip: #2F3E99;
+  --primary-shadow: rgba(79, 99, 210, 0.24);
+  --primary-ring: rgba(79, 99, 210, 0.36);
+  --accent: #6366F1;
+  --bg: #F3F5FD;
+  --bg-primary: #E9EDFA;
+  --surface-porcelain: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 246, 254, 0.94) 100%);
+  --surface-subtle: #E9EDFA;
+  --border: #D6DDF4;
+  --border-strong: #BCC8EC;
+  --board-border: #D2DAF2;
+  --highlight-row: #EAEFFB;
+  --highlight-num: #CBD4F8;
+  --selected: #AAB8F5;
+  --cell-user: #3949AB;
+  --pause-bg: rgba(243, 245, 253, 0.92);
+  --nav-active-bg: linear-gradient(180deg, rgba(238, 242, 255, 0.96) 0%, rgba(224, 231, 255, 0.9) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1E1B4B 0%, #3730A3 52%, #6366F1 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(55, 48, 163, 0.34), 0 6px 12px -4px rgba(99, 102, 241, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --zodiac-avatar-color: #3730A3;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(165, 180, 252, 0.3) 0%, transparent 58%), linear-gradient(155deg, #1E1B4B 0%, #312E81 52%, #4F46E5 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(129, 140, 248, 0.15) 0%, transparent 46%),
+    radial-gradient(circle at 88% 86%, rgba(79, 99, 210, 0.11) 0%, transparent 48%),
+    radial-gradient(circle at 82% 44%, rgba(165, 180, 252, 0.08) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%234F63D2' stroke-opacity='0.085' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23312E81' stroke-opacity='0.05' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%236366F1' stroke-opacity='0.08' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23312E81' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23A5B4FC' stroke-opacity='0.075' stroke-width='1.25'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"][data-zodiac="pisces"] {
+  --primary: #818CF8;
+  --primary-dark: #4F63D2;
+  --primary-color: #818CF8;
+  --primary-light: #C7D2FE;
+  --primary-bg: rgba(129, 140, 248, 0.16);
+  --primary-grad: linear-gradient(180deg, #5E70DE 0%, #4352BC 100%);
+  --primary-grad-hover: linear-gradient(180deg, #4F63D2 0%, #3743A3 100%);
+  --primary-lip: #312E81;
+  --primary-shadow: rgba(99, 102, 241, 0.36);
+  --primary-ring: rgba(129, 140, 248, 0.44);
+  --accent: #A5B4FC;
+  --bg: #0D1226;
+  --bg-primary: #121933;
+  --surface: #172040;
+  --surface-porcelain: linear-gradient(180deg, rgba(27, 37, 74, 0.94) 0%, rgba(21, 29, 58, 0.91) 100%);
+  --surface-glass: rgba(22, 30, 60, 0.88);
+  --surface-subtle: #1E2952;
+  --surface-elevated: #253364;
+  --border: rgba(165, 180, 252, 0.16);
+  --border-strong: rgba(165, 180, 252, 0.28);
+  --board-border: rgba(165, 180, 252, 0.16);
+  --highlight-row: #1A2344;
+  --highlight-num: #2B397A;
+  --selected: #3F51B5;
+  --cell-user: #A5B4FC;
+  --pause-bg: rgba(13, 18, 38, 0.92);
+  --key-lip: #080B19;
+  --nav-active-bg: linear-gradient(180deg, rgba(79, 99, 210, 0.3) 0%, rgba(49, 46, 129, 0.28) 100%);
+  --zodiac-card-grad: linear-gradient(135deg, #1E1B4B 0%, #3730A3 52%, #6366F1 100%);
+  --zodiac-card-shadow: 0 14px 30px -6px rgba(55, 48, 163, 0.44), 0 6px 12px -4px rgba(99, 102, 241, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --zodiac-avatar-color: #3730A3;
+  --daily-panel-grad: radial-gradient(circle at 50% 42%, rgba(165, 180, 252, 0.28) 0%, transparent 58%), linear-gradient(155deg, #1E1B4B 0%, #312E81 52%, #4F46E5 100%);
+  --bg-ambient:
+    radial-gradient(circle at 12% 14%, rgba(129, 140, 248, 0.13) 0%, transparent 48%),
+    radial-gradient(circle at 88% 86%, rgba(99, 102, 241, 0.12) 0%, transparent 50%),
+    radial-gradient(circle at 82% 44%, rgba(165, 180, 252, 0.07) 0%, transparent 44%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' fill='none'%3E%3Ccircle cx='180' cy='110' r='320' stroke='%23818CF8' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='180' cy='110' r='490' stroke='%23C7D2FE' stroke-opacity='0.04' stroke-width='1' stroke-dasharray='6 10'/%3E%3Ccircle cx='1290' cy='790' r='360' stroke='%236366F1' stroke-opacity='0.075' stroke-width='1.2'/%3E%3Ccircle cx='1290' cy='790' r='550' stroke='%23C7D2FE' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M-60 690 C 380 530, 940 850, 1500 590' stroke='%23A5B4FC' stroke-opacity='0.055' stroke-width='1.25'/%3E%3C/svg%3E");
 }
 
 /* ===== Tactile Action Buttons ===== */
@@ -160,7 +1108,7 @@
   border-color: var(--primary-light);
   color: var(--primary);
   transform: translateY(-1px);
-  box-shadow: 0 3px 0 var(--primary-light), 0 4px 10px rgba(37, 99, 235, 0.12), var(--inset-highlight);
+  box-shadow: 0 3px 0 var(--primary-light), 0 4px 10px var(--primary-shadow), var(--inset-highlight);
 }
 
 .btn-tactile:active,
@@ -306,28 +1254,28 @@ ul, ol {
   justify-content: center;
   gap: 8px;
   padding: 12px 24px;
-  background: linear-gradient(180deg, #5294FA 0%, #3B82F6 100%);
+  background: var(--primary-grad);
   background-color: var(--primary);
   color: #FFFFFF;
   font-size: 0.95rem;
   font-weight: 600;
-  border: 1px solid rgba(59, 130, 246, 0.55);
+  border: 1px solid var(--primary-ring);
   border-radius: var(--radius-sm);
-  box-shadow: 0 3px 0 #2563EB, 0 6px 14px rgba(59, 130, 246, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 3px 0 var(--primary-lip), 0 6px 14px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  background: var(--primary-grad-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 0 #2563EB, 0 8px 18px rgba(59, 130, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 0 var(--primary-lip), 0 8px 18px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .btn-primary:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #2563EB, 0 3px 8px rgba(59, 130, 246, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 0 var(--primary-lip), 0 3px 8px var(--primary-shadow), inset 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 .btn-secondary {
@@ -341,7 +1289,7 @@ ul, ol {
   color: var(--primary);
   font-size: 0.95rem;
   font-weight: 600;
-  border: 1.5px solid rgba(59, 130, 246, 0.42);
+  border: 1.5px solid var(--primary-ring);
   border-radius: var(--radius-sm);
   box-shadow: 0 2px 0 var(--key-lip), var(--shadow-sm), var(--inset-highlight);
   cursor: pointer;
@@ -351,14 +1299,14 @@ ul, ol {
 
 [data-theme="dark"] .btn-secondary {
   color: var(--primary);
-  border-color: rgba(96, 165, 250, 0.4);
+  border-color: var(--primary-ring);
 }
 
 .btn-secondary:hover {
   background: var(--primary-bg);
   border-color: var(--primary);
   transform: translateY(-1px);
-  box-shadow: 0 3px 0 var(--primary-light), 0 6px 14px rgba(37, 99, 235, 0.12), var(--inset-highlight);
+  box-shadow: 0 3px 0 var(--primary-light), 0 6px 14px var(--primary-shadow), var(--inset-highlight);
 }
 
 .btn-secondary:active {
@@ -464,7 +1412,7 @@ ul, ol {
   background: var(--primary-bg);
   color: var(--primary);
   transform: translateY(-1px);
-  box-shadow: 0 3px 0 var(--primary-light), 0 6px 14px rgba(59, 130, 246, 0.12), var(--inset-highlight);
+  box-shadow: 0 3px 0 var(--primary-light), 0 6px 14px var(--primary-shadow), var(--inset-highlight);
 }
 
 [data-theme="dark"] .btn-pill:hover {
