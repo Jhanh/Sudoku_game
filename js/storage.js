@@ -10,7 +10,8 @@ const Storage = (() => {
     LANG: 'sudoku_language',
     THEME: 'sudoku_theme',
     SETTINGS: 'sudoku_gameplay_settings',
-    DAILY: 'sudoku_daily'
+    DAILY: 'sudoku_daily',
+    ZODIAC_EASTER: 'sudoku_zodiac_easter'
   };
 
   // In-memory fallback if localStorage is blocked by browser security
@@ -81,12 +82,45 @@ const Storage = (() => {
   }
 
   /* ---------- Profile ---------- */
-  const DEFAULT_PROFILE = { name: 'Kỳ thủ Sudoku', totalPlayTime: 0 };
+  const VALID_ZODIACS = [
+    'default', 'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
+    'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'
+  ];
+
+  const DEFAULT_PROFILE = {
+    name: 'Kỳ thủ Sudoku',
+    totalPlayTime: 0,
+    zodiac: 'default',
+    zodiacAuto: false
+  };
 
   function getProfile() {
-    return _get(KEYS.PROFILE) || { ...DEFAULT_PROFILE };
+    return { ...DEFAULT_PROFILE, ...(_get(KEYS.PROFILE) || {}) };
   }
   function saveProfile(p) { _set(KEYS.PROFILE, p); }
+
+  function getZodiac() {
+    const p = getProfile();
+    return VALID_ZODIACS.includes(p.zodiac) ? p.zodiac : 'default';
+  }
+
+  function setZodiac(id) {
+    const validId = VALID_ZODIACS.includes(id) ? id : 'default';
+    const p = getProfile();
+    p.zodiac = validId;
+    saveProfile(p);
+  }
+
+  function isZodiacAuto() {
+    const p = getProfile();
+    return Boolean(p.zodiacAuto);
+  }
+
+  function setZodiacAuto(enabled) {
+    const p = getProfile();
+    p.zodiacAuto = Boolean(enabled);
+    saveProfile(p);
+  }
 
   /* ---------- Stats ---------- */
   function _defaultDiff() {
@@ -347,17 +381,112 @@ const Storage = (() => {
     };
   }
 
+  /* ---------- Zodiac Easter Egg Persistent Layer ---------- */
+  const ZODIAC_SIGN_IDS = VALID_ZODIACS.filter(id => id !== 'default');
+  const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const MAX_ACTIVITY_DAYS = 400;
+
+  function _defaultZodiacEaster() {
+    return {
+      unlocked: [],
+      ariesDaily: { date: null, streak: 0 },
+      seasonState: {},
+      dailyActivity: {}
+    };
+  }
+
+  function _sanitizeZodiacEaster(raw) {
+    const def = _defaultZodiacEaster();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+
+    const unlockedSet = new Set();
+    if (Array.isArray(raw.unlocked)) {
+      raw.unlocked.forEach(id => {
+        if (typeof id === 'string' && ZODIAC_SIGN_IDS.includes(id)) {
+          unlockedSet.add(id);
+        }
+      });
+    }
+
+    const rawAries = (raw.ariesDaily && typeof raw.ariesDaily === 'object' && !Array.isArray(raw.ariesDaily))
+      ? raw.ariesDaily
+      : {};
+    const ariesDate = (typeof rawAries.date === 'string' && DATE_KEY_RE.test(rawAries.date))
+      ? rawAries.date
+      : null;
+    const ariesStreak = Math.max(0, Math.floor(Number(rawAries.streak) || 0));
+
+    const seasonState = {};
+    if (raw.seasonState && typeof raw.seasonState === 'object' && !Array.isArray(raw.seasonState)) {
+      Object.keys(raw.seasonState).forEach(k => {
+        const entry = raw.seasonState[k];
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          seasonState[k] = { ...entry };
+        }
+      });
+    }
+
+    const validDates = [];
+    const activityMap = {};
+    if (raw.dailyActivity && typeof raw.dailyActivity === 'object' && !Array.isArray(raw.dailyActivity)) {
+      Object.keys(raw.dailyActivity).forEach(dateKey => {
+        if (!DATE_KEY_RE.test(dateKey)) return;
+        const entry = raw.dailyActivity[dateKey];
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+        const wins = Math.max(0, Math.floor(Number(entry.wins) || 0));
+        const diffs = Array.isArray(entry.diffs)
+          ? [...new Set(entry.diffs.filter(d => typeof d === 'string' && d.length > 0))]
+          : [];
+        validDates.push(dateKey);
+        activityMap[dateKey] = { wins, diffs };
+      });
+    }
+
+    validDates.sort();
+    const keptDates = validDates.length > MAX_ACTIVITY_DAYS
+      ? validDates.slice(-MAX_ACTIVITY_DAYS)
+      : validDates;
+    const dailyActivity = {};
+    keptDates.forEach(d => {
+      dailyActivity[d] = activityMap[d];
+    });
+
+    return {
+      unlocked: [...unlockedSet],
+      ariesDaily: { date: ariesDate, streak: ariesStreak },
+      seasonState,
+      dailyActivity
+    };
+  }
+
+  function getZodiacEaster() {
+    return _sanitizeZodiacEaster(_get(KEYS.ZODIAC_EASTER));
+  }
+
+  function saveZodiacEaster(data) {
+    const clean = _sanitizeZodiacEaster(data);
+    _set(KEYS.ZODIAC_EASTER, clean);
+    return clean;
+  }
+
+  function resetZodiacEaster() {
+    _remove(KEYS.ZODIAC_EASTER);
+    return _defaultZodiacEaster();
+  }
+
   function resetAllData() {
     clearGame();
     _remove(KEYS.PROFILE);
     _remove(KEYS.STATS);
     _remove(KEYS.DAILY);
+    _remove(KEYS.ZODIAC_EASTER);
     try {
       if (isLocalStorageAvailable) {
         window.localStorage.removeItem(KEYS.GAME);
         window.localStorage.removeItem(KEYS.PROFILE);
         window.localStorage.removeItem(KEYS.STATS);
         window.localStorage.removeItem(KEYS.DAILY);
+        window.localStorage.removeItem(KEYS.ZODIAC_EASTER);
       }
     } catch (_) {}
   }
@@ -374,6 +503,7 @@ const Storage = (() => {
           profile: getProfile(),
           stats: getStats(),
           daily: getAllDailyResults(),
+          zodiacEaster: getZodiacEaster(),
           settings: getSettings(),
           sound: isSoundEnabled(),
           language: getLanguage(),
@@ -445,10 +575,19 @@ const Storage = (() => {
       }
 
       // Handle raw localStorage dump if applicable
-      if (payload.sudoku_stats || payload.sudoku_profile) {
+      if (payload.sudoku_stats || payload.sudoku_profile || payload.sudoku_zodiac_easter) {
         if (payload.sudoku_profile) {
-          const p = typeof payload.sudoku_profile === 'string' ? JSON.parse(payload.sudoku_profile) : payload.sudoku_profile;
-          saveProfile(p);
+          const rawP = typeof payload.sudoku_profile === 'string' ? JSON.parse(payload.sudoku_profile) : payload.sudoku_profile;
+          if (rawP && typeof rawP === 'object') {
+            saveProfile({
+              ...DEFAULT_PROFILE,
+              ...rawP,
+              zodiac: typeof rawP.zodiac === 'string' && VALID_ZODIACS.includes(rawP.zodiac)
+                ? rawP.zodiac
+                : 'default',
+              zodiacAuto: Boolean(rawP.zodiacAuto)
+            });
+          }
         }
         if (payload.sudoku_stats) {
           const s = typeof payload.sudoku_stats === 'string' ? JSON.parse(payload.sudoku_stats) : payload.sudoku_stats;
@@ -475,11 +614,17 @@ const Storage = (() => {
           const d = typeof payload.sudoku_daily === 'string' ? JSON.parse(payload.sudoku_daily) : payload.sudoku_daily;
           _set(KEYS.DAILY, d);
         }
+        if (payload.sudoku_zodiac_easter) {
+          const ze = typeof payload.sudoku_zodiac_easter === 'string'
+            ? JSON.parse(payload.sudoku_zodiac_easter)
+            : payload.sudoku_zodiac_easter;
+          saveZodiacEaster(ze);
+        }
         return { success: true };
       }
 
       // Check standard keys
-      const hasAnyValidKey = payload.stats || payload.profile || payload.game !== undefined || payload.settings || payload.daily;
+      const hasAnyValidKey = payload.stats || payload.profile || payload.game !== undefined || payload.settings || payload.daily || payload.zodiacEaster;
       if (!hasAnyValidKey) {
         throw new Error('Không tìm thấy dữ liệu game hợp lệ trong tệp');
       }
@@ -490,7 +635,11 @@ const Storage = (() => {
           name: typeof payload.profile.name === 'string' && payload.profile.name.trim()
             ? payload.profile.name.trim().slice(0, 30)
             : DEFAULT_PROFILE.name,
-          totalPlayTime: Math.max(0, Number(payload.profile.totalPlayTime) || 0)
+          totalPlayTime: Math.max(0, Number(payload.profile.totalPlayTime) || 0),
+          zodiac: typeof payload.profile.zodiac === 'string' && VALID_ZODIACS.includes(payload.profile.zodiac)
+            ? payload.profile.zodiac
+            : 'default',
+          zodiacAuto: Boolean(payload.profile.zodiacAuto)
         };
         saveProfile(p);
       }
@@ -553,6 +702,11 @@ const Storage = (() => {
         _set(KEYS.DAILY, { ...existing, ...payload.daily });
       }
 
+      // 9. Zodiac Easter Egg progress
+      if (payload.zodiacEaster && typeof payload.zodiacEaster === 'object') {
+        saveZodiacEaster(payload.zodiacEaster);
+      }
+
       return { success: true };
     } catch (e) {
       console.warn('Import failed:', e);
@@ -564,6 +718,8 @@ const Storage = (() => {
   return {
     saveGame, loadGame, clearGame, hasActiveGame,
     getProfile, saveProfile,
+    getZodiac, setZodiac, isZodiacAuto, setZodiacAuto,
+    getZodiacEaster, saveZodiacEaster, resetZodiacEaster,
     getStats, saveStats, recordGameResult,
     getTotalPermanentScore, deductPermanentScore,
     getDailyResult, saveDailyResult, getAllDailyResults, getDailyMonthSummary,

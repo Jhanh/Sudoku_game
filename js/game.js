@@ -110,9 +110,66 @@ const Game = (() => {
     return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
+  function _createMatchId() {
+    return 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function _notifyLossOrAbandon() {
+    if (typeof Zodiac !== 'undefined' && typeof Zodiac.recordLossOrAbandon === 'function') {
+      const res = Zodiac.recordLossOrAbandon();
+      if (res && res.reset && typeof App !== 'undefined' && typeof App.onZodiacStreakReset === 'function') {
+        App.onZodiacStreakReset(res);
+      }
+    }
+  }
+
+  function _completeMatchWin() {
+    state.isFinished = true;
+    stopTimer();
+    if (state.mistakes === 0) {
+      state.perfectBonus = PERFECT_BONUS[state.difficulty] || 0;
+      state.score += state.perfectBonus;
+    }
+    const breakdown = getScoreBreakdown(state);
+    Storage.recordGameResult(state.difficulty, true, state.timer, state.mistakes, breakdown.finalScore);
+    if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
+      Storage.saveDailyResult(state.dailyDateStr, {
+        result: 'win',
+        score: breakdown.finalScore,
+        time: state.timer,
+        mistakes: state.mistakes,
+        difficulty: state.difficulty
+      });
+    }
+    Storage.clearGame();
+
+    let zodiacResult = null;
+    if (typeof Zodiac !== 'undefined' && typeof Zodiac.recordWin === 'function') {
+      const matchSummary = {
+        matchId: state.matchId,
+        difficulty: state.difficulty,
+        mistakes: state.mistakes || 0,
+        hintsUsed: state.hintsUsed || 0,
+        autoNotesUsed: !!state.autoNotesUsed,
+        notesPlaced: !!state.notesPlaced,
+        undoUsed: !!state.undoUsed,
+        fastFillAlwaysOn: state.fastFillAlwaysOn !== false,
+        firstMoveMade: !!state.firstMoveMade,
+        reviveCount: state.reviveCount || 0,
+        timeMultiplier: breakdown.timeMultiplier,
+        maxStreak: state.maxStreak || 0
+      };
+      zodiacResult = Zodiac.recordWin(matchSummary);
+    }
+
+    if (onUpdate) onUpdate(state);
+    if (onGameOver) onGameOver('win', state, breakdown, zodiacResult);
+  }
+
   function serializeState() {
     if (!state) return null;
     return {
+      matchId: state.matchId || null,
       puzzle: state.puzzle,
       solution: state.solution,
       current: state.current,
@@ -136,6 +193,10 @@ const Game = (() => {
       timer: state.timer,
       undoStack: state.undoStack,
       notesMode: state.notesMode,
+      notesPlaced: !!state.notesPlaced,
+      undoUsed: !!state.undoUsed,
+      firstMoveMade: !!state.firstMoveMade,
+      fastFillAlwaysOn: state.fastFillAlwaysOn !== false,
       autoNotesMode: state.autoNotesMode || false,
       autoNotesUsed: state.autoNotesUsed || false,
       fastFillMode: state.fastFillMode,
@@ -217,11 +278,17 @@ const Game = (() => {
   /* ---- public API ---- */
 
   function start(difficulty) {
+    const hadActive = (state !== null && !state.isFinished) ||
+      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
+    if (hadActive) {
+      _notifyLossOrAbandon();
+    }
     const { puzzle, solution } = SudokuEngine.generate(difficulty);
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
     const defaultFastFill = !!settings.fastFillDefault;
     const givenArr = puzzle.map(v => v !== 0);
     state = {
+      matchId: _createMatchId(),
       puzzle: [...puzzle],
       solution: [...solution],
       current: [...puzzle],
@@ -247,6 +314,10 @@ const Game = (() => {
       undoStack: [],
       selectedCell: null,
       notesMode: false,
+      notesPlaced: false,
+      undoUsed: false,
+      firstMoveMade: false,
+      fastFillAlwaysOn: true,
       autoNotesMode: false,
       autoNotesUsed: false,
       fastFillMode: defaultFastFill,
@@ -265,11 +336,17 @@ const Game = (() => {
   }
 
   function startFromPuzzle(puzzle, solution, difficulty, options = {}) {
+    const hadActive = (state !== null && !state.isFinished) ||
+      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
+    if (hadActive) {
+      _notifyLossOrAbandon();
+    }
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
     const defaultFastFill = !!settings.fastFillDefault;
     const givenArr = puzzle.map(v => v !== 0);
     const resolvedDailyDate = options.dateStr || options.dailyDate || null;
     state = {
+      matchId: _createMatchId(),
       puzzle: [...puzzle],
       solution: [...solution],
       current: [...puzzle],
@@ -295,6 +372,10 @@ const Game = (() => {
       undoStack: [],
       selectedCell: null,
       notesMode: false,
+      notesPlaced: false,
+      undoUsed: false,
+      firstMoveMade: false,
+      fastFillAlwaysOn: true,
       autoNotesMode: false,
       autoNotesUsed: false,
       fastFillMode: defaultFastFill,
@@ -321,6 +402,7 @@ const Game = (() => {
     const resumedDailyDate = saved.dailyDateStr || saved.dailyDate || null;
     state = {
       ...saved,
+      matchId: saved.matchId || _createMatchId(),
       given: givenArr,
       fixed: givenArr,
       reviveCount: saved.reviveCount ?? 0,
@@ -331,6 +413,10 @@ const Game = (() => {
       hintPenalties: saved.hintPenalties ?? 0,
       wrongPenalties: saved.wrongPenalties ?? 0,
       autoNotesPenalty: saved.autoNotesPenalty ?? 0,
+      notesPlaced: saved.notesPlaced ?? false,
+      undoUsed: saved.undoUsed ?? false,
+      firstMoveMade: saved.firstMoveMade ?? false,
+      fastFillAlwaysOn: saved.fastFillAlwaysOn ?? true,
       autoNotesMode: saved.autoNotesMode ?? false,
       autoNotesUsed: saved.autoNotesUsed ?? false,
       correctCount: saved.correctCount ?? 0,
@@ -486,6 +572,7 @@ const Game = (() => {
     }
 
     state.notes[key].push(num);
+    state.notesPlaced = true;
     pushUndo({ type: 'note', row, col, oldNotes });
     save();
     if (typeof Sound !== 'undefined' && Sound.playNote) Sound.playNote();
@@ -512,6 +599,9 @@ const Game = (() => {
       if (onUpdate) onUpdate(state);
       return;
     }
+
+    if (!state.fastFillMode) state.fastFillAlwaysOn = false;
+    state.firstMoveMade = true;
 
     state.current[i] = num;
     state.notes[key] = [];
@@ -585,26 +675,7 @@ const Game = (() => {
     save();
 
     if (checkComplete()) {
-      state.isFinished = true;
-      stopTimer();
-      if (state.mistakes === 0) {
-        state.perfectBonus = PERFECT_BONUS[state.difficulty] || 0;
-        state.score += state.perfectBonus;
-      }
-      const breakdown = getScoreBreakdown(state);
-      Storage.recordGameResult(state.difficulty, true, state.timer, state.mistakes, breakdown.finalScore);
-      if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
-        Storage.saveDailyResult(state.dailyDateStr, {
-          result: 'win',
-          score: breakdown.finalScore,
-          time: state.timer,
-          mistakes: state.mistakes,
-          difficulty: state.difficulty
-        });
-      }
-      Storage.clearGame();
-      if (onUpdate) onUpdate(state);
-      if (onGameOver) onGameOver('win', state, breakdown);
+      _completeMatchWin();
       return;
     }
 
@@ -631,6 +702,7 @@ const Game = (() => {
 
     state.hintExplanation = null;
     const action = state.undoStack.pop();
+    state.undoUsed = true;
     const key = `${action.row},${action.col}`;
 
     if (action.type === 'value') {
@@ -726,6 +798,9 @@ const Game = (() => {
       }
     } else {
       state.fastFillDigit = null;
+    }
+    if (state.firstMoveMade && !state.fastFillMode) {
+      state.fastFillAlwaysOn = false;
     }
     if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
     save();
@@ -827,26 +902,7 @@ const Game = (() => {
 
     // Check completion
     if (checkComplete()) {
-      state.isFinished = true;
-      stopTimer();
-      if (state.mistakes === 0) {
-        state.perfectBonus = PERFECT_BONUS[state.difficulty] || 0;
-        state.score += state.perfectBonus;
-      }
-      const breakdown = getScoreBreakdown(state);
-      Storage.recordGameResult(state.difficulty, true, state.timer, state.mistakes, breakdown.finalScore);
-      if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
-        Storage.saveDailyResult(state.dailyDateStr, {
-          result: 'win',
-          score: breakdown.finalScore,
-          time: state.timer,
-          mistakes: state.mistakes,
-          difficulty: state.difficulty
-        });
-      }
-      Storage.clearGame();
-      if (onUpdate) onUpdate(state);
-      if (onGameOver) onGameOver('win', state, breakdown);
+      _completeMatchWin();
     }
 
     // Clear hinted cell marker after animation
@@ -985,6 +1041,7 @@ const Game = (() => {
       });
     }
     Storage.clearGame();
+    _notifyLossOrAbandon();
     if (onGameOver) onGameOver('total_mistakes_over', state, breakdown);
   }
 
@@ -1018,10 +1075,16 @@ const Game = (() => {
       });
     }
     Storage.clearGame();
+    _notifyLossOrAbandon();
     if (onGameOver) onGameOver('give_up', state, breakdown);
   }
 
   function abandonSaved() {
+    const hadActive = (state !== null && !state.isFinished) ||
+      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
+    if (hadActive) {
+      _notifyLossOrAbandon();
+    }
     Storage.clearGame();
     state = null;
     stopTimer();
