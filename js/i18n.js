@@ -59,6 +59,10 @@ const I18n = (() => {
       daily_day_fri: 'SÁU',
       daily_day_sat: 'BẢY',
       daily_month_prefix: 'Tháng ',
+      daily_prev_month: 'Tháng trước',
+      daily_next_month: 'Tháng sau',
+      daily_milestone_reached: 'Đã đạt: {count} ngày',
+      daily_milestone_target: 'Mục tiêu: {count} ngày',
       daily_status_completed: 'Đã hoàn thành',
       daily_status_unplayed: 'Chưa giải',
       daily_countdown_prefix: 'Còn ',
@@ -108,6 +112,7 @@ const I18n = (() => {
       variant_diagonal_full_rules: 'Điền số 1-9 không trùng lặp trên từng hàng, cột, khối 3×3 và cả hai đường chéo chính.',
       variant_samurai_full_rules: 'Giải 5 bảng Sudoku 9×9 ghép thành hình chữ thập, trong đó 4 bảng góc giao nhau với bảng giữa.',
       variant_jigsaw_full_rules: 'Điền số 1-9 không trùng lặp vào từng hàng, cột và các vùng 9 ô bất quy tắc.',
+      variant_coming_soon_toast: 'Chế độ này đang được cập nhật, hãy đón chờ trong phiên bản tới!',
 
       // Profile Tab
       profile_default_name: 'Kỳ thủ Sudoku',
@@ -225,6 +230,8 @@ const I18n = (() => {
       game_label_give_up: 'Bỏ cuộc',
       game_paused_title: 'Tạm dừng',
       game_paused_instruction: 'Nhấn Space để tiếp tục',
+      game_loading_puzzle: 'Đang tạo đề...',
+      game_loading_daily: 'Đang tạo đề thử thách...',
       btn_pause_tooltip: 'Tạm dừng [Space]',
       btn_resume_tooltip: 'Tiếp tục [Space]',
       game_streak_warning: 'Cảnh báo chuỗi sai',
@@ -254,6 +261,8 @@ const I18n = (() => {
       gameover_streak_subtitle: 'Ván đấu kết thúc do mắc {maxStreak} lỗi sai liên tiếp.',
       gameover_lose_title: 'Thất bại!',
       gameover_lose_subtitle: 'Đã vượt quá giới hạn 3 lỗi sai cho phép.',
+      gameover_mistakes_title: 'Hết 3 cơ hội sai!',
+      gameover_mistakes_subtitle: 'Bạn đã phạm tối đa 3 lỗi sai cho phép và dừng ván đấu!',
       breakdown_base_score: 'Điểm cơ bản',
       breakdown_combo_bonus: 'Thưởng combo',
       breakdown_perfect_bonus: 'Thắng hoàn hảo',
@@ -286,17 +295,34 @@ const I18n = (() => {
       buy_hint_remaining_points: 'Điểm còn lại:',
       buy_hint_btn_confirm: 'Đổi gợi ý',
       buy_hint_btn_cancel: 'Hủy',
-      buy_hint_insufficient: 'Không đủ điểm Hồ Sơ để đổi thêm gợi ý.',
+      buy_hint_insufficient: 'Không đủ Điểm Hồ Sơ để đổi thêm gợi ý.',
 
-      // Tutorial Modal (3 Trang Tĩnh Trực Quan)
+      // Tutorial Modal (3 static visual steps)
       tut_title: 'Cách chơi Sudoku',
-      tut_step1_title: '1. Quy tắc cơ bản (Hàng, Cột & Khối 3×3)',
+      tut_step1_title: '1. Quy tắc cơ bản (hàng, cột & khối 3×3)',
       tut_step1_desc: 'Mỗi <strong>hàng ngang</strong>, <strong>cột dọc</strong> và mỗi <strong>khối 3×3</strong> đều phải chứa đủ các chữ số từ 1 đến 9 mà <strong>không được trùng lặp</strong>.',
       tut_step2_title: '2. Chế độ Tia chớp (Lightning)',
       tut_step2_desc: 'Phím tắt <code>F</code>. Chọn 1 số để khóa, rồi nhấn liên tiếp vào các ô trống để điền nhanh.',
       tut_step3_title: '3. Bút chì nhanh (Auto Notes)',
       tut_step3_desc: 'Phím tắt <code>A</code>. Tự điền toàn bộ số khả dĩ vào các ô trống. Nhấn lại bất kỳ lúc nào để tắt và xóa ghi chú.',
       tut_btn_start_play: 'Bắt đầu chơi!',
+      tut_dot_title: 'Trang {n}',
+      tut_s1_label: '<strong>Hàng ngang</strong>, <strong>cột dọc</strong> &amp; <strong>khối 3×3</strong> giao nhau:',
+      tut_s1_row: 'Hàng ngang',
+      tut_s1_col: 'Cột dọc',
+      tut_s1_box: 'Khối 3×3',
+      tut_s1_center: 'Giao điểm',
+      tut_s2_tool_label: 'Tia chớp',
+      tut_s2_step1: '1. Bật Tia chớp',
+      tut_s2_remaining: 'còn 4',
+      tut_s2_step2: '2. Chọn số 5',
+      tut_s2_step3: '3. Nhấp điền liên tục',
+      tut_s2_tip: '<strong>Tối ưu tốc độ:</strong> Giúp bạn điền nhanh toàn bộ vị trí của 1 con số trên khắp bàn cờ chỉ với một lần chọn phím, tiết kiệm tối đa thời gian thao tác.',
+      tut_s3_tool_label: 'Bút chì',
+      tut_s3_step1: 'Bật Bút chì nhanh',
+      tut_s3_step2: 'Tự động điền ứng viên',
+      tut_s3_tip: '<strong>Hỗ trợ suy luận:</strong> Tự động ghi chú các con số tiềm năng vào tất cả ô trống, giúp bạn phát hiện ngay các ô chỉ còn 1 ứng viên duy nhất.',
+      tut_s3_footnote: 'Bấm lại nút (hoặc phím tắt <kbd class="tut-kbd">A</kbd>) để tắt và xóa sạch ghi chú bất cứ khi nào bạn muốn bàn cờ thoáng đãng.',
 
       // Settings Modal
       settings_title: 'Cài đặt hệ thống',
@@ -355,6 +381,9 @@ const I18n = (() => {
       toast_zodiac_auto_pending: 'Đã bật tự động: sẽ áp dụng khi bạn mở khóa cung tháng này',
       toast_no_hints: 'Không còn gợi ý nào!',
       toast_hint_used: 'Đã tự động điền 1 số gợi ý',
+      toast_hint_bought: 'Đã đổi thêm 1 gợi ý!',
+      toast_revived: 'Tiếp tục ván đấu! Lỗi giảm về 2/3.',
+      toast_auto_notes_penalty: 'Bút chì nhanh: -{penalty}đ (trừ vào tổng kết khi kết thúc ván)',
       toast_undo_penalty: 'Hoàn tác sẽ trừ điểm combo hiện tại!',
       sound_mute: 'Tắt âm thanh',
       sound_unmute: 'Bật âm thanh',
@@ -422,6 +451,10 @@ const I18n = (() => {
       daily_day_fri: 'FRI',
       daily_day_sat: 'SAT',
       daily_month_prefix: 'Month ',
+      daily_prev_month: 'Previous month',
+      daily_next_month: 'Next month',
+      daily_milestone_reached: 'Reached: {count} days',
+      daily_milestone_target: 'Target: {count} days',
       daily_status_completed: 'Completed',
       daily_status_unplayed: 'Unsolved',
       daily_countdown_prefix: 'Left: ',
@@ -471,6 +504,7 @@ const I18n = (() => {
       variant_diagonal_full_rules: 'Fill digits 1-9 without duplicates in every row, column, 3×3 box, and both main diagonals.',
       variant_samurai_full_rules: 'Solve 5 overlapping 9×9 Sudoku grids arranged in a cross sharing corner 3×3 boxes.',
       variant_jigsaw_full_rules: 'Fill digits 1-9 without duplicates in every row, column, and irregular 9-cell region.',
+      variant_coming_soon_toast: 'This variant mode is coming soon in an upcoming update!',
 
       // Profile Tab
       profile_default_name: 'Sudoku Player',
@@ -588,6 +622,8 @@ const I18n = (() => {
       game_label_give_up: 'Give Up',
       game_paused_title: 'Paused',
       game_paused_instruction: 'Press Space to resume',
+      game_loading_puzzle: 'Generating puzzle...',
+      game_loading_daily: 'Generating daily puzzle...',
       btn_pause_tooltip: 'Pause [Space]',
       btn_resume_tooltip: 'Resume [Space]',
       game_streak_warning: 'Mistake Streak Warning',
@@ -617,6 +653,8 @@ const I18n = (() => {
       gameover_streak_subtitle: 'Game over due to {maxStreak} consecutive mistakes.',
       gameover_lose_title: 'Game Over!',
       gameover_lose_subtitle: 'Exceeded the 3-mistake limit.',
+      gameover_mistakes_title: '3 Mistakes Reached!',
+      gameover_mistakes_subtitle: 'You reached the 3-mistake limit and chose not to continue. Game over!',
       breakdown_base_score: 'Base Score',
       breakdown_combo_bonus: 'Combo Bonus',
       breakdown_perfect_bonus: 'Perfect Win Bonus',
@@ -660,6 +698,23 @@ const I18n = (() => {
       tut_step3_title: '3. Auto Notes (Fast Candidates)',
       tut_step3_desc: 'Shortcut <code>A</code>. Auto-fills all valid candidates into empty cells. Toggle off anytime to clear notes.',
       tut_btn_start_play: 'Start Playing!',
+      tut_dot_title: 'Step {n}',
+      tut_s1_label: 'Intersecting <strong>row</strong>, <strong>column</strong> &amp; <strong>3×3 box</strong>:',
+      tut_s1_row: 'Row',
+      tut_s1_col: 'Column',
+      tut_s1_box: '3×3 box',
+      tut_s1_center: 'Intersection',
+      tut_s2_tool_label: 'Lightning',
+      tut_s2_step1: '1. Turn on Lightning',
+      tut_s2_remaining: '4 left',
+      tut_s2_step2: '2. Pick digit 5',
+      tut_s2_step3: '3. Tap cells repeatedly',
+      tut_s2_tip: '<strong>Speed boost:</strong> Fill every matching spot for a digit across the board with one key selection, saving taps and time.',
+      tut_s3_tool_label: 'Auto Notes',
+      tut_s3_step1: 'Turn on Auto Notes',
+      tut_s3_step2: 'Auto-fill candidates',
+      tut_s3_tip: '<strong>Logic helper:</strong> Automatically adds all valid candidate digits to empty cells so you can spot singles at a glance.',
+      tut_s3_footnote: 'Press the button again (or press <kbd class="tut-kbd">A</kbd>) anytime to turn it off and clear notes for a cleaner board.',
 
       // Settings Modal
       settings_title: 'Game Settings',
@@ -718,6 +773,9 @@ const I18n = (() => {
       toast_zodiac_auto_pending: 'Auto-match enabled: activates once this month sign is unlocked',
       toast_no_hints: 'No hints remaining!',
       toast_hint_used: '1 hint cell revealed',
+      toast_hint_bought: 'Extra hint unlocked!',
+      toast_revived: 'Revived! Mistakes reduced to 2/3.',
+      toast_auto_notes_penalty: 'Fast Notes: -{penalty} pts (deducted at game end)',
       toast_undo_penalty: 'Undo will reset your current combo streak!',
       sound_mute: 'Mute sound',
       sound_unmute: 'Unmute sound',
@@ -763,15 +821,14 @@ const I18n = (() => {
     apply();
 
     // Re-render components that have dynamic content
-    if (typeof Profile !== 'undefined' && Profile.render) Profile.render();
-    if (typeof Variants !== 'undefined') {
-      if (typeof Variants.render === 'function') Variants.render();
-      else if (typeof Variants.init === 'function') Variants.init();
+    if (typeof Profile !== 'undefined' && typeof Profile.render === 'function') Profile.render();
+    if (typeof Variants !== 'undefined' && typeof Variants.init === 'function') Variants.init();
+    if (typeof App !== 'undefined' && typeof App.onLanguageChange === 'function') {
+      App.onLanguageChange();
+    } else if (typeof Tutorial !== 'undefined' && typeof Tutorial.updateLanguage === 'function') {
+      Tutorial.updateLanguage();
     }
-    if (typeof App !== 'undefined' && typeof App.onLanguageChange === 'function') App.onLanguageChange();
-    if (typeof Tutorial !== 'undefined' && Tutorial.updateLanguage) Tutorial.updateLanguage();
-    if (typeof UIControls !== 'undefined' && UIControls.updateLanguage) UIControls.updateLanguage();
-    if (typeof Sound !== 'undefined' && Sound.updateUI) Sound.updateUI();
+    if (typeof Sound !== 'undefined' && typeof Sound.updateUI === 'function') Sound.updateUI();
 
     // Update document title
     document.title = t('app_title');

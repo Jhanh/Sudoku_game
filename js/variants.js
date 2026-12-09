@@ -99,13 +99,17 @@ const Variants = (() => {
       const name = typeof I18n !== 'undefined' ? I18n.t(v.nameKey) : v.nameKey;
       const desc = typeof I18n !== 'undefined' ? I18n.t(v.descKey) : v.descKey;
 
+      const infoIconHtml = (typeof Icons !== 'undefined' && typeof Icons.get === 'function')
+        ? Icons.get('info', { size: 14 })
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+
       card.innerHTML = `
         <span class="variant-badge">${badgeText}</span>
         <div class="variant-img">${v.svg}</div>
         <h3>${name}</h3>
         <p>${desc}</p>
         <button class="variant-rules-btn btn-variant-rules" type="button" title="${rulesBtnText}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          ${infoIconHtml}
           <span>${rulesBtnText}</span>
         </button>
       `;
@@ -129,9 +133,9 @@ const Variants = (() => {
           return;
         }
 
-        const msg = typeof I18n !== 'undefined' && I18n.getLanguage() === 'en'
-          ? 'This variant mode is coming soon in an upcoming update!'
-          : 'Chế độ này đang được cập nhật, xin hãy đợi thêm trong phiên bản tới!';
+        const msg = typeof I18n !== 'undefined'
+          ? I18n.t('variant_coming_soon_toast')
+          : 'Chế độ này đang được cập nhật, hãy đón chờ trong phiên bản tới!';
         if (typeof App !== 'undefined' && App.showToast) App.showToast(msg);
       });
       grid.appendChild(card);

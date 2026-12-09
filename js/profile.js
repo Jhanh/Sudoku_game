@@ -215,14 +215,14 @@ const Profile = (() => {
   ];
 
   function _renderRank() {
-    const stats = Storage.getStats();
-    let totalScore = (stats.easy?.totalScore || 0) + (stats.medium?.totalScore || 0) + (stats.hard?.totalScore || 0);
-
-    // Fallback if existing player has previous wins before totalScore tracking
-    const fallbackScore = (stats.easy?.won || 0) * 1000 + (stats.medium?.won || 0) * 2500 + (stats.hard?.won || 0) * 4200;
-    if (totalScore < fallbackScore) {
-      totalScore = fallbackScore;
+    let rawTotal = 0;
+    if (typeof Storage !== 'undefined' && typeof Storage.getTotalPermanentScore === 'function') {
+      rawTotal = Storage.getTotalPermanentScore();
+    } else if (typeof Storage !== 'undefined' && typeof Storage.getStats === 'function') {
+      const stats = Storage.getStats();
+      rawTotal = (stats.easy?.totalScore || 0) + (stats.medium?.totalScore || 0) + (stats.hard?.totalScore || 0);
     }
+    const totalScore = Math.max(0, Number(rawTotal) || 0);
 
     let currentRank = RANKS[0];
     for (let i = RANKS.length - 1; i >= 0; i--) {
@@ -246,7 +246,9 @@ const Profile = (() => {
       rankNameEl.textContent = typeof I18n !== 'undefined' ? I18n.t(currentRank.key) : 'Nhập môn';
     }
 
-    const scoreFormatted = totalScore.toLocaleString();
+    const lang = typeof I18n !== 'undefined' ? I18n.getLanguage() : 'vi';
+    const loc = lang === 'en' ? 'en-US' : 'vi-VN';
+    const scoreFormatted = totalScore.toLocaleString(loc);
     const isMax = currentRank.nextScore === null;
     const ptsLabel = typeof I18n !== 'undefined' ? I18n.t('profile_rank_pts') : 'điểm';
 
@@ -266,10 +268,10 @@ const Profile = (() => {
       const range = currentRank.nextScore - currentRank.minScore;
       const progress = Math.max(0, totalScore - currentRank.minScore);
       const exactPct = range > 0 ? Math.min(100, (progress / range) * 100) : 0;
-      const displayPct = exactPct >= 100 ? 100 : Math.floor(exactPct);
+      const displayPct = range > 0 ? Math.min(100, Math.floor((progress / range) * 100)) : 0;
       if (rankFillEl) rankFillEl.style.width = exactPct.toFixed(2) + '%';
 
-      const nextFormatted = currentRank.nextScore.toLocaleString();
+      const nextFormatted = currentRank.nextScore.toLocaleString(loc);
       if (rankExpEl) {
         rankExpEl.textContent = `${scoreFormatted} / ${nextFormatted} ${ptsLabel}`;
       }
@@ -452,8 +454,9 @@ const Profile = (() => {
       editBtn.addEventListener('click', () => {
         const section = document.getElementById('name-edit-section');
         const input = document.getElementById('name-input');
+        if (!section || !input) return;
         const profile = Storage.getProfile();
-        input.value = profile.name;
+        input.value = profile.name || '';
         section.classList.remove('hidden');
         input.focus();
       });
@@ -463,31 +466,40 @@ const Profile = (() => {
     if (saveNameBtn) {
       saveNameBtn.addEventListener('click', () => {
         const input = document.getElementById('name-input');
-        const name = input.value.trim();
+        const section = document.getElementById('name-edit-section');
+        const nameEl = document.getElementById('profile-name');
+        const name = input ? input.value.trim() : '';
         if (name.length > 0) {
           const p = Storage.getProfile();
           p.name = name;
           Storage.saveProfile(p);
-          document.getElementById('profile-name').textContent = name;
+          if (nameEl) nameEl.textContent = name;
           if (typeof App !== 'undefined' && App.showToast) {
             App.showToast(typeof I18n !== 'undefined' ? I18n.t('toast_name_saved') : 'Đổi tên thành công!');
           }
         }
-        document.getElementById('name-edit-section').classList.add('hidden');
+        if (section) section.classList.add('hidden');
       });
     }
 
     const cancelNameBtn = document.getElementById('btn-cancel-name');
     if (cancelNameBtn) {
       cancelNameBtn.addEventListener('click', () => {
-        document.getElementById('name-edit-section').classList.add('hidden');
+        const section = document.getElementById('name-edit-section');
+        if (section) section.classList.add('hidden');
       });
     }
 
     const nameInput = document.getElementById('name-input');
     if (nameInput) {
       nameInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') document.getElementById('btn-save-name').click();
+        if (e.key === 'Enter') {
+          const saveBtn = document.getElementById('btn-save-name');
+          if (saveBtn) saveBtn.click();
+        } else if (e.key === 'Escape') {
+          const section = document.getElementById('name-edit-section');
+          if (section) section.classList.add('hidden');
+        }
       });
     }
 

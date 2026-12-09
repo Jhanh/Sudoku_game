@@ -150,6 +150,40 @@
   color: var(--text-secondary);
 }
 
+#info-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 66px;
+  font-variant-numeric: tabular-nums;
+}
+
+#info-timer .timer-pause-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  color: currentColor;
+}
+
+#info-timer .timer-pause-icon svg {
+  width: 13px;
+  height: 13px;
+  color: currentColor;
+}
+
+#info-timer.is-paused .timer-pause-icon,
+#info-timer.timer-paused .timer-pause-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+
 .mistake-display.has-errors {
   color: var(--error);
 }
@@ -202,6 +236,10 @@
 
 .btn-danger-sm:hover {
   background: #FEE2E2;
+}
+
+[data-theme="dark"] .btn-danger-sm:hover {
+  background: rgba(239, 68, 68, 0.16);
 }
 
 /* ========================================
@@ -602,10 +640,25 @@
   display: inline-block;
 }
 
+/* Board loading placeholder */
+.board-loading {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
 /* Temporary interaction lock during intro wave animation */
 #screen-game.interaction-locked #sudoku-board,
 #screen-game.interaction-locked #numpad,
-#screen-game.interaction-locked .tools-row {
+#screen-game.interaction-locked .tools-row,
+#screen-game.interaction-locked #btn-pause,
+#screen-game.interaction-locked #btn-give-up-header,
+#screen-game.interaction-locked #btn-in-game-new {
   pointer-events: none !important;
 }
 
@@ -662,8 +715,9 @@
   margin: 0 0 6px 0;
 }
 
-.info-value.timer-paused {
-  color: #F59E0B;
+.info-value.timer-paused,
+.info-value.is-paused {
+  color: var(--warning);
 }
 
 /* ========================================

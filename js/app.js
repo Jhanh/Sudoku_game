@@ -49,10 +49,12 @@ const App = (() => {
 
   /* ---- toast ---- */
   let toastTimer = null;
+  let toastHideTimer = null;
   function showToast(msg, type = 'info', duration = 2500) {
     const el = document.getElementById('toast');
+    if (!el) return;
     const msgEl = document.getElementById('toast-message');
-    const iconEl = el ? el.querySelector('.toast-icon') : null;
+    const iconEl = el.querySelector('.toast-icon');
 
     if (msgEl) msgEl.textContent = msg;
     if (iconEl) {
@@ -60,11 +62,20 @@ const App = (() => {
       if (type && type !== 'info') iconEl.classList.add(type);
     }
 
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (toastHideTimer) {
+      clearTimeout(toastHideTimer);
+      toastHideTimer = null;
+    }
     el.classList.remove('hidden', 'hiding');
-    if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
+      toastTimer = null;
       el.classList.add('hiding');
-      setTimeout(() => {
+      toastHideTimer = setTimeout(() => {
+        toastHideTimer = null;
         el.classList.add('hidden');
         el.classList.remove('hiding');
       }, 350);
@@ -74,7 +85,7 @@ const App = (() => {
   /* ---- safe undo with warning ---- */
   function handleUndo() {
     const state = Game.getState();
-    if (state && !state.isPaused && !state.isFinished && state.undoStack && state.undoStack.length > 0) {
+    if (state && !state.isPaused && !state.isFinished && (state.mistakes || 0) < 3 && state.undoStack && state.undoStack.length > 0) {
       const lastAction = state.undoStack[state.undoStack.length - 1];
       if (lastAction && lastAction.type === 'value' && !lastAction.error) {
         const msg = typeof I18n !== 'undefined'
@@ -86,13 +97,47 @@ const App = (() => {
     Game.undo();
   }
 
+  /* ---- centralized Fast Notes toggle & single-source penalty toast ---- */
+  function handleToggleAutoNotes() {
+    const state = Game.getState();
+    if (!state || state.isPaused || state.isFinished || (state.mistakes || 0) >= 3) return null;
+    const res = Game.toggleAutoNotes();
+    if (res && res.penaltyJustApplied > 0) {
+      const msg = (typeof I18n !== 'undefined' && typeof I18n.t === 'function')
+        ? I18n.t('toast_auto_notes_penalty', { penalty: res.penaltyJustApplied })
+        : `Bút chì nhanh: -${res.penaltyJustApplied}đ (trừ vào tổng kết khi kết thúc ván)`;
+      showToast(msg, 'warning');
+    }
+    return res;
+  }
+
+  /* ---- clear pause UI artifacts cleanly ---- */
+  function _clearPauseUIState(state) {
+    const pauseOverlay = document.getElementById('pause-overlay');
+    if (pauseOverlay) pauseOverlay.classList.add('hidden');
+    const controlsPanel = document.querySelector('.controls-panel');
+    if (controlsPanel) controlsPanel.classList.remove('controls-paused');
+    const timerEl = document.getElementById('info-timer');
+    if (timerEl) {
+      timerEl.classList.remove('timer-paused', 'is-paused');
+    }
+    if (state && typeof UIControls !== 'undefined' && typeof UIControls.updateTimer === 'function') {
+      UIControls.updateTimer({ ...state, isPaused: false });
+    }
+    const pauseBtn = document.getElementById('btn-pause');
+    if (pauseBtn) {
+      pauseBtn.innerHTML = _renderIcon('circle-pause', 18)
+        || '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg>';
+      pauseBtn.title = t('btn_pause_tooltip', 'Tạm dừng [Space]');
+    }
+  }
+
   /* ---- confirm & info dialogs ---- */
   let confirmResolve = null;
 
   function _renderIcon(name, size = 28) {
-    if (typeof Icons !== 'undefined') {
-      if (typeof Icons.icon === 'function') return Icons.icon(name, size);
-      if (typeof Icons.get === 'function') return Icons.get(name, { size });
+    if (typeof Icons !== 'undefined' && typeof Icons.get === 'function') {
+      return Icons.get(name, { size });
     }
     return '';
   }
@@ -312,6 +357,14 @@ const App = (() => {
   }
 
   function showGameOver(reason, state, breakdown, zodiacResult) {
+    // Ensure auxiliary gameplay modals & pause overlay never remain stuck behind Game Over
+    const buyHintModal = document.getElementById('modal-buy-hint');
+    if (buyHintModal) buyHintModal.classList.add('hidden');
+    const reviveModal = document.getElementById('modal-revive');
+    if (reviveModal) reviveModal.classList.add('hidden');
+    _clearPauseUIState(state);
+    _setInteractionLock(false);
+
     if (!breakdown && typeof Game !== 'undefined' && Game.getScoreBreakdown) {
       breakdown = Game.getScoreBreakdown(state);
     }
@@ -361,10 +414,8 @@ const App = (() => {
       if (modalEl) modalEl.classList.add('lose');
       if (innerModal) innerModal.classList.add('lose');
       icon = 'heart-crack';
-      title = isEn() ? '3 Mistakes Reached!' : 'Hết 3 cơ hội sai!';
-      subtitle = isEn()
-        ? 'You reached the 3 mistakes limit and chose not to continue. Game over!'
-        : 'Bạn đã phạm tối đa 3 lỗi sai cho phép và dừng ván đấu!';
+      title = t('gameover_mistakes_title', 'Hết 3 cơ hội sai!');
+      subtitle = t('gameover_mistakes_subtitle', 'Bạn đã phạm tối đa 3 lỗi sai cho phép và dừng ván đấu!');
     } else {
       if (typeof Sound !== 'undefined' && Sound.playGameOver) Sound.playGameOver();
       if (modalEl) modalEl.classList.add('lose');
@@ -389,8 +440,10 @@ const App = (() => {
     }
     if (titleEl) titleEl.textContent = title;
     if (subtitleEl) subtitleEl.textContent = subtitle;
+    const loc = isEn() ? 'en-US' : 'vi-VN';
+    const safeFinalScore = Math.max(0, Number(breakdown.finalScore) || 0);
     if (labelEl) labelEl.textContent = t('breakdown_final_score', 'TỔNG ĐIỂM ĐẠT ĐƯỢC').toUpperCase();
-    if (valEl) valEl.textContent = breakdown.finalScore;
+    if (valEl) valEl.textContent = safeFinalScore.toLocaleString(loc);
     if (btnNew) {
       if (isDaily) {
         btnNew.textContent = isWin
@@ -527,12 +580,16 @@ const App = (() => {
   }
 
   function _goToLobby() {
+    _cancelPendingStart();
+    _clearPauseUIState(null);
     _updateHomeActions();
     showScreen('lobby');
     showTab('home');
   }
 
   function _goToDailyTabForDate(dateStr) {
+    _cancelPendingStart();
+    _clearPauseUIState(null);
     const targetDate = dateStr || _getTodayStr();
     dailySelectedDateStr = targetDate;
     const parts = String(targetDate).split('-');
@@ -546,19 +603,22 @@ const App = (() => {
   }
 
   /* ---- revive & buy hint modals ---- */
+  let isBuyingHint = false;
+
   function showReviveModal(state) {
     if (!state) return;
     const cost = Game.getReviveCost();
     const can = Game.canRevive();
+    const loc = isEn() ? 'en-US' : 'vi-VN';
     const curScoreEl = document.getElementById('revive-current-score');
     const costEl = document.getElementById('revive-cost-value');
     const remScoreEl = document.getElementById('revive-remaining-score');
     const noticeEl = document.getElementById('revive-insufficient-notice');
     const contBtn = document.getElementById('btn-revive-continue');
 
-    if (curScoreEl) curScoreEl.textContent = (state.score || 0).toLocaleString('vi-VN');
-    if (costEl) costEl.textContent = `-${cost.toLocaleString('vi-VN')}`;
-    if (remScoreEl) remScoreEl.textContent = Math.max(0, (state.score || 0) - cost).toLocaleString('vi-VN');
+    if (curScoreEl) curScoreEl.textContent = (state.score || 0).toLocaleString(loc);
+    if (costEl) costEl.textContent = `-${cost.toLocaleString(loc)}`;
+    if (remScoreEl) remScoreEl.textContent = Math.max(0, (state.score || 0) - cost).toLocaleString(loc);
 
     if (noticeEl) {
       noticeEl.classList.toggle('hidden', can);
@@ -573,13 +633,20 @@ const App = (() => {
   }
 
   function showBuyHintModal() {
+    if (isInteractionLocked) return;
     const state = Game.getState();
-    if (!state || state.isFinished) return;
+    if (!state || state.isFinished || state.isGameOver || (state.mistakes || 0) >= 3) return;
+    if (Array.isArray(state.current) && Array.isArray(state.solution) &&
+        state.current.every((v, i) => v === state.solution[i])) {
+      return;
+    }
     if (!state.isPaused) Game.togglePause();
 
+    isBuyingHint = false;
     const cost = Game.getHintPermanentCost(state.difficulty);
     const totalPermanent = Storage.getTotalPermanentScore();
     const can = totalPermanent >= cost;
+    const loc = isEn() ? 'en-US' : 'vi-VN';
 
     const curPointsEl = document.getElementById('buy-hint-current-points');
     const costEl = document.getElementById('buy-hint-cost-value');
@@ -587,9 +654,9 @@ const App = (() => {
     const noticeEl = document.getElementById('buy-hint-insufficient-notice');
     const confirmBtn = document.getElementById('btn-buy-hint-confirm');
 
-    if (curPointsEl) curPointsEl.textContent = totalPermanent.toLocaleString('vi-VN');
-    if (costEl) costEl.textContent = `-${cost.toLocaleString('vi-VN')}`;
-    if (remPointsEl) remPointsEl.textContent = Math.max(0, totalPermanent - cost).toLocaleString('vi-VN');
+    if (curPointsEl) curPointsEl.textContent = totalPermanent.toLocaleString(loc);
+    if (costEl) costEl.textContent = `-${cost.toLocaleString(loc)}`;
+    if (remPointsEl) remPointsEl.textContent = Math.max(0, totalPermanent - cost).toLocaleString(loc);
 
     if (noticeEl) {
       noticeEl.classList.toggle('hidden', can);
@@ -607,9 +674,11 @@ const App = (() => {
     const modalEl = document.getElementById('modal-buy-hint');
     const wasOpen = modalEl && !modalEl.classList.contains('hidden');
     closeModal('modal-buy-hint');
-    if (wasOpen && typeof Game !== 'undefined' && Game.getState) {
+    if (typeof Game !== 'undefined' && Game.getState) {
       const st = Game.getState();
-      if (st && st.isPaused && !st.isFinished && !st.isGameOver && (st.mistakes || 0) < 3) {
+      if (st && (st.isFinished || st.isGameOver)) {
+        _clearPauseUIState(st);
+      } else if (wasOpen && st && st.isPaused && (st.mistakes || 0) < 3) {
         Game.togglePause();
       }
     }
@@ -624,12 +693,23 @@ const App = (() => {
     }
   }
 
-  /* ---- start game ---- */
-  function _startGame(difficulty) {
-    showScreen('game');
-    UIBoard.init();
-    UIControls.init();
+  /* ---- start game (guarded against rapid double-click & mid-intro cancellation) ---- */
+  let isStartingGame = false;
+  let startGameSeq = 0;
+  let startGameTimer = null;
+  let isPromptingStart = false;
 
+  function _cancelPendingStart() {
+    startGameSeq++;
+    if (startGameTimer) {
+      clearTimeout(startGameTimer);
+      startGameTimer = null;
+    }
+    isStartingGame = false;
+    _setInteractionLock(false);
+  }
+
+  function _bindGameCallbacks() {
     Game.setCallbacks(
       (state, source) => {
         if (source === 'timer') {
@@ -642,48 +722,69 @@ const App = (() => {
       (reason, state, breakdown, zodiacResult) => showGameOver(reason, state, breakdown, zodiacResult),
       (state) => showReviveModal(state)
     );
+  }
 
-    // Show a brief loading indicator
+  function _renderBoardLoading(message) {
     const board = document.getElementById('sudoku-board');
-    board.innerHTML = '<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:1rem;">Đang tạo đề…</div>';
+    if (!board) return;
+    board.innerHTML = '';
+    const loadingEl = document.createElement('div');
+    loadingEl.className = 'board-loading';
+    loadingEl.textContent = message;
+    board.appendChild(loadingEl);
+  }
 
-    setTimeout(() => {
-      Game.start(difficulty);
-      // Stop timer immediately so intro animation time is NOT counted towards gameplay:
-      if (typeof Game.stopTimer === 'function') Game.stopTimer();
+  function _startGame(difficulty) {
+    if (isStartingGame) return;
+    isStartingGame = true;
+    const seq = ++startGameSeq;
+    if (startGameTimer) {
+      clearTimeout(startGameTimer);
+      startGameTimer = null;
+    }
 
-      UIBoard.init();
-      UIBoard.render(Game.getState());
-      UIControls.update(Game.getState());
+    _clearPauseUIState(null);
+    _setInteractionLock(true);
+    showScreen('game');
+    UIBoard.init();
+    UIControls.init();
+    _bindGameCallbacks();
 
-      // Lock user interactions on board and tools during intro animation:
-      _setInteractionLock(true);
+    _renderBoardLoading(t('game_loading_puzzle', 'Đang tạo đề...'));
 
-      UIBoard.playIntroAnimation(Game.getState(), () => {
+    startGameTimer = setTimeout(() => {
+      startGameTimer = null;
+      if (seq !== startGameSeq) return;
+      try {
+        Game.start(difficulty);
+        // Stop timer immediately so intro animation time is NOT counted towards gameplay
+        if (typeof Game.stopTimer === 'function') Game.stopTimer();
+
+        UIBoard.init();
+        UIBoard.render(Game.getState());
+        UIControls.update(Game.getState());
+
+        UIBoard.playIntroAnimation(Game.getState(), () => {
+          if (seq !== startGameSeq) return;
+          isStartingGame = false;
+          _setInteractionLock(false);
+          if (typeof Game.startTimer === 'function') Game.startTimer();
+        });
+      } catch (err) {
+        console.error('Failed to start game:', err);
+        isStartingGame = false;
         _setInteractionLock(false);
-        if (typeof Game.startTimer === 'function') Game.startTimer();
-      });
+      }
     }, 50);
   }
 
   function _resumeGame() {
+    _cancelPendingStart();
+    _clearPauseUIState(null);
     showScreen('game');
     UIBoard.init();
     UIControls.init();
-
-    Game.setCallbacks(
-      (state, source) => {
-        if (source === 'timer') {
-          UIControls.updateTimer(state);
-          return;
-        }
-        UIBoard.render(state);
-        UIControls.update(state);
-      },
-      (reason, state, breakdown, zodiacResult) => showGameOver(reason, state, breakdown, zodiacResult),
-      (state) => showReviveModal(state)
-    );
-
+    _bindGameCallbacks();
     Game.resume();
   }
 
@@ -762,10 +863,6 @@ const App = (() => {
     const parts = dateStr.split('-');
     if (parts.length !== 3) return dateStr;
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-
-  function _updateDailyLobbyCard() {
-    // Daily widget removed from lobby home
   }
 
   function _renderDailyTrophy(tier, month = dailyCurrentMonth) {
@@ -970,9 +1067,19 @@ const App = (() => {
     const firstDayIndex = new Date(year, month - 1, 1).getDay(); // Sunday = 0
     const wonCount = summary.wonCount || 0;
 
-    // Synchronize selected date whenever switched month differs from current selection
+    // Synchronize selected date across month/leap-year boundaries or clock adjustments
     const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
-    if (!dailySelectedDateStr || !dailySelectedDateStr.startsWith(monthPrefix)) {
+    const selectedDayNum = (dailySelectedDateStr && dailySelectedDateStr.startsWith(monthPrefix))
+      ? parseInt(dailySelectedDateStr.slice(8, 10), 10)
+      : NaN;
+    const isInvalidSelection = !dailySelectedDateStr
+      || !dailySelectedDateStr.startsWith(monthPrefix)
+      || isNaN(selectedDayNum)
+      || selectedDayNum < 1
+      || selectedDayNum > daysInMonth
+      || dailySelectedDateStr > todayStr;
+
+    if (isInvalidSelection) {
       if (year === realYear && month === realMonth) {
         dailySelectedDateStr = todayStr;
       } else {
@@ -999,7 +1106,7 @@ const App = (() => {
 
     if (yearLabel) yearLabel.textContent = String(year);
     if (monthTitle) {
-      monthTitle.textContent = isEn() ? `Month ${month}` : `Tháng ${month}`;
+      monthTitle.textContent = `${t('daily_month_prefix', isEn() ? 'Month ' : 'Tháng ')}${month}`;
     }
     if (badgeText) {
       badgeText.textContent = `${wonCount}/${daysInMonth}`;
@@ -1037,9 +1144,11 @@ const App = (() => {
       if (nodeEl) {
         nodeEl.style.left = `${leftPct}%`;
         nodeEl.classList.toggle('completed', isReached);
-        nodeEl.title = isReached
-          ? `${isEn() ? 'Reached' : 'Đã đạt'}: ${m.target} ${isEn() ? 'days' : 'ngày'}`
-          : `${isEn() ? 'Target' : 'Mục tiêu'}: ${m.target} ${isEn() ? 'days' : 'ngày'}`;
+        if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+          nodeEl.title = I18n.t(isReached ? 'daily_milestone_reached' : 'daily_milestone_target', { count: m.target });
+        } else {
+          nodeEl.title = isReached ? `Đã đạt: ${m.target} ngày` : `Mục tiêu: ${m.target} ngày`;
+        }
       }
       if (badgeEl) {
         badgeEl.classList.toggle('achieved', isReached);
@@ -1133,7 +1242,8 @@ const App = (() => {
     }
 
     if (isWon) {
-      if (scoreEl) scoreEl.textContent = (result.score || 0).toLocaleString('vi-VN');
+      const loc = isEn() ? 'en-US' : 'vi-VN';
+      if (scoreEl) scoreEl.textContent = (result.score || 0).toLocaleString(loc);
       if (timeEl) timeEl.textContent = (typeof Game !== 'undefined' && Game.formatTime) ? Game.formatTime(result.time || 0) : String(result.time);
       if (completedBadge) completedBadge.classList.remove('hidden');
       if (playBtn) playBtn.classList.add('hidden');
@@ -1157,49 +1267,51 @@ const App = (() => {
   }
 
   function _startDailyGame(dateStr) {
+    if (isStartingGame) return;
     if (!dateStr) dateStr = _getTodayStr();
     const diff = (typeof SudokuEngine !== 'undefined' && SudokuEngine.getDailyDifficulty)
       ? SudokuEngine.getDailyDifficulty(dateStr)
       : 'medium';
-    const { puzzle, solution } = SudokuEngine.generateFromSeed(dateStr, diff);
 
+    isStartingGame = true;
+    const seq = ++startGameSeq;
+    if (startGameTimer) {
+      clearTimeout(startGameTimer);
+      startGameTimer = null;
+    }
+
+    _clearPauseUIState(null);
+    _setInteractionLock(true);
     showScreen('game');
     UIBoard.init();
     UIControls.init();
+    _bindGameCallbacks();
 
-    Game.setCallbacks(
-      (state, source) => {
-        if (source === 'timer') {
-          UIControls.updateTimer(state);
-          return;
-        }
-        UIBoard.render(state);
-        UIControls.update(state);
-      },
-      (reason, state, breakdown, zodiacResult) => {
-        showGameOver(reason, state, breakdown, zodiacResult);
-      },
-      (state) => showReviveModal(state)
-    );
+    _renderBoardLoading(t('game_loading_daily', 'Đang tạo đề thử thách...'));
 
-    const board = document.getElementById('sudoku-board');
-    if (board) {
-      board.innerHTML = '<div style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:1rem;">Đang tạo đề thử thách…</div>';
-    }
+    startGameTimer = setTimeout(() => {
+      startGameTimer = null;
+      if (seq !== startGameSeq) return;
+      try {
+        const { puzzle, solution } = SudokuEngine.generateFromSeed(dateStr, diff);
+        Game.startFromPuzzle(puzzle, solution, diff, { isDaily: true, dateStr });
+        if (typeof Game.stopTimer === 'function') Game.stopTimer();
 
-    setTimeout(() => {
-      Game.startFromPuzzle(puzzle, solution, diff, { isDaily: true, dateStr });
-      if (typeof Game.stopTimer === 'function') Game.stopTimer();
+        UIBoard.init();
+        UIBoard.render(Game.getState());
+        UIControls.update(Game.getState());
 
-      UIBoard.init();
-      UIBoard.render(Game.getState());
-      UIControls.update(Game.getState());
-
-      _setInteractionLock(true);
-      UIBoard.playIntroAnimation(Game.getState(), () => {
+        UIBoard.playIntroAnimation(Game.getState(), () => {
+          if (seq !== startGameSeq) return;
+          isStartingGame = false;
+          _setInteractionLock(false);
+          if (typeof Game.startTimer === 'function') Game.startTimer();
+        });
+      } catch (err) {
+        console.error('Failed to start daily game:', err);
+        isStartingGame = false;
         _setInteractionLock(false);
-        if (typeof Game.startTimer === 'function') Game.startTimer();
-      });
+      }
     }, 50);
   }
 
@@ -1248,22 +1360,29 @@ const App = (() => {
     const playBtn = document.getElementById('btn-daily-play');
     if (playBtn) {
       playBtn.addEventListener('click', async () => {
+        if (isStartingGame || isPromptingStart || playBtn.disabled) return;
+        const targetDate = dailySelectedDateStr || _getTodayStr();
+        if (targetDate > _getTodayStr()) return;
         if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
         if (Storage.hasActiveGame()) {
-          const title = t('home_abandon_confirm_title', 'Bỏ cuộc');
-          const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
-          const ok = await confirm(title, msg);
-          if (!ok) return;
-          if (typeof Game !== 'undefined' && Game.abandonSaved) Game.abandonSaved();
+          isPromptingStart = true;
+          try {
+            const title = t('home_abandon_confirm_title', 'Bỏ cuộc');
+            const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
+            const ok = await confirm(title, msg);
+            if (!ok) return;
+            if (typeof Game !== 'undefined' && typeof Game.abandonSaved === 'function') Game.abandonSaved();
+          } finally {
+            isPromptingStart = false;
+          }
         }
-        _startDailyGame(dailySelectedDateStr || _getTodayStr());
+        _startDailyGame(targetDate);
       });
     }
   }
 
   function onLanguageChange() {
     _updateHomeActions();
-    _renderHomeWhisper();
     const dailyTab = document.getElementById('tab-daily');
     if (dailyTab && (dailyTab.classList.contains('active') || dailyInitialized)) {
       _renderDailyCalendar(dailyCurrentYear, dailyCurrentMonth);
@@ -1271,13 +1390,12 @@ const App = (() => {
     const gameScreen = document.getElementById('screen-game');
     if (gameScreen && gameScreen.classList.contains('active') && typeof Game !== 'undefined' && Game.getState) {
       const st = Game.getState();
-      if (st && typeof UIControls !== 'undefined') {
-        if (typeof UIControls.updateStatus === 'function') {
-          UIControls.updateStatus(st);
-        } else if (typeof UIControls.update === 'function') {
-          UIControls.update(st);
-        }
+      if (st && typeof UIControls !== 'undefined' && typeof UIControls.update === 'function') {
+        UIControls.update(st);
       }
+    }
+    if (typeof Tutorial !== 'undefined' && typeof Tutorial.updateLanguage === 'function') {
+      Tutorial.updateLanguage();
     }
     const zodiacModal = document.getElementById('modal-zodiac');
     if (zodiacModal && !zodiacModal.classList.contains('hidden')) {
@@ -1326,7 +1444,6 @@ const App = (() => {
         langBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         I18n.setLanguage(btn.dataset.lang);
-        onLanguageChange();
       });
     });
 
@@ -1425,6 +1542,10 @@ const App = (() => {
         const msg = t('settings_reset_confirm_msg', 'Bạn có chắc chắn muốn xóa toàn bộ lịch sử đấu, thời gian chơi và đưa game về trạng thái ban đầu?');
         const ok = await confirm(title, msg);
         if (ok) {
+          _cancelPendingStart();
+          if (typeof Game !== 'undefined' && typeof Game.isActive === 'function' && Game.isActive() && typeof Game.destroy === 'function') {
+            Game.destroy();
+          }
           Storage.resetAllData();
           if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
             Zodiac.applyTheme();
@@ -1591,8 +1712,9 @@ const App = (() => {
     const inGameNewBtn = document.getElementById('btn-in-game-new');
     if (inGameNewBtn) {
       inGameNewBtn.addEventListener('click', async () => {
+        if (isInteractionLocked || isStartingGame) return;
         const st = Game.getState();
-        if (st && st.isPaused) return;
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
         const title = t('in_game_new_game_confirm_title', 'Ván chơi mới');
         const msg = t('in_game_new_game_confirm_msg', 'Bạn có muốn bắt đầu ván mới không? (Ván hiện tại sẽ bị hủy)');
         const ok = await confirm(title, msg);
@@ -1640,7 +1762,11 @@ const App = (() => {
     // Difficulty selection
     document.querySelectorAll('.diff-card').forEach(card => {
       card.addEventListener('click', () => {
+        if (isStartingGame) return;
         closeModal('modal-difficulty');
+        if (Storage.hasActiveGame() && typeof Game !== 'undefined' && typeof Game.abandonSaved === 'function') {
+          Game.abandonSaved();
+        }
         _startGame(card.dataset.difficulty);
       });
     });
@@ -1648,30 +1774,42 @@ const App = (() => {
     // Quick play difficulty cards
     document.querySelectorAll('.quick-play-card').forEach(card => {
       card.addEventListener('click', async () => {
+        if (isStartingGame || isPromptingStart) return;
         if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
         if (Storage.hasActiveGame()) {
-          const title = t('home_abandon_confirm_title', 'Bỏ cuộc');
-          const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
-          const ok = await confirm(title, msg);
-          if (!ok) return;
-          if (typeof Game !== 'undefined' && Game.abandonSaved) Game.abandonSaved();
+          isPromptingStart = true;
+          try {
+            const title = t('home_abandon_confirm_title', 'Bỏ cuộc');
+            const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
+            const ok = await confirm(title, msg);
+            if (!ok) return;
+            if (typeof Game !== 'undefined' && typeof Game.abandonSaved === 'function') Game.abandonSaved();
+          } finally {
+            isPromptingStart = false;
+          }
         }
         _startGame(card.dataset.difficulty);
       });
     });
 
-    // Back to lobby (auto-save)
+    // Back to lobby (auto-save; also cancels pending start/intro cleanly)
     document.getElementById('btn-back').addEventListener('click', () => {
+      const reviveModal = document.getElementById('modal-revive');
+      if (reviveModal && !reviveModal.classList.contains('hidden')) return;
+      _cancelPendingStart();
       Game.destroy();
       _goToLobby();
     });
 
     // Give up in-game
     document.getElementById('btn-give-up-header').addEventListener('click', async () => {
+      if (isInteractionLocked || isStartingGame || !Game.isActive()) return;
+      const st = Game.getState();
+      if (!st || st.isFinished || (st.mistakes || 0) >= 3) return;
       const title = t('in_game_give_up_confirm_title', 'Bỏ cuộc');
       const msg = t('in_game_give_up_confirm_msg', 'Ván này sẽ được tính là thua. Bạn có chắc chắn?');
       const ok = await confirm(title, msg);
-      if (ok) {
+      if (ok && Game.isActive()) {
         Game.giveUp();
       }
     });
@@ -1688,11 +1826,15 @@ const App = (() => {
     const reviveContBtn = document.getElementById('btn-revive-continue');
     if (reviveContBtn) {
       reviveContBtn.addEventListener('click', () => {
+        const modalEl = document.getElementById('modal-revive');
+        if (!modalEl || modalEl.classList.contains('hidden')) return;
         if (Game.canRevive()) {
           closeModal('modal-revive');
-          Game.revive();
-          if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
-          showToast(isEn() ? 'Revived! Mistakes set to 2/3.' : 'Tiếp tục ván đấu! Lỗi giảm về 2/3.');
+          const revived = Game.revive();
+          if (revived !== false) {
+            if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+            showToast(t('toast_revived', 'Tiếp tục ván đấu! Lỗi giảm về 2/3.'));
+          }
         }
       });
     }
@@ -1700,19 +1842,39 @@ const App = (() => {
     const reviveGiveupBtn = document.getElementById('btn-revive-giveup');
     if (reviveGiveupBtn) {
       reviveGiveupBtn.addEventListener('click', () => {
+        const modalEl = document.getElementById('modal-revive');
+        if (!modalEl || modalEl.classList.contains('hidden')) return;
         closeModal('modal-revive');
         Game.giveUpFromMistakes();
       });
     }
 
-    // Buy Hint Modal buttons (Mastery Points)
+    // Buy Hint Modal buttons (Mastery Points) - guarded against rapid double-click
     const buyHintConfirmBtn = document.getElementById('btn-buy-hint-confirm');
     if (buyHintConfirmBtn) {
       buyHintConfirmBtn.addEventListener('click', () => {
-        const ok = Game.buyExtraHint();
-        closeBuyHintModal();
-        if (ok) {
-          showToast(isEn() ? 'Extra hint unlocked!' : 'Đã đổi thêm 1 gợi ý!');
+        if (isBuyingHint) return;
+        const modalEl = document.getElementById('modal-buy-hint');
+        if (!modalEl || modalEl.classList.contains('hidden')) return;
+
+        isBuyingHint = true;
+        buyHintConfirmBtn.disabled = true;
+        try {
+          closeModal('modal-buy-hint');
+          const ok = Game.buyExtraHint();
+          const st = (typeof Game !== 'undefined' && Game.getState) ? Game.getState() : null;
+          if (st && (st.isFinished || st.isGameOver)) {
+            _clearPauseUIState(st);
+          } else {
+            if (st && st.isPaused && (st.mistakes || 0) < 3) {
+              Game.togglePause();
+            }
+            if (ok) {
+              showToast(t('toast_hint_bought', 'Đã đổi thêm 1 gợi ý!'));
+            }
+          }
+        } finally {
+          isBuyingHint = false;
         }
       });
     }
@@ -1776,9 +1938,30 @@ const App = (() => {
       });
     }
 
+    const _handleDismissDifficultyModal = () => {
+      closeModal('modal-difficulty');
+      const gameScreen = document.getElementById('screen-game');
+      const onGameScreen = gameScreen && gameScreen.classList.contains('active');
+      if (onGameScreen && !isStartingGame && !Game.isActive()) {
+        if (Game.getState()) Game.destroy();
+        _goToLobby();
+      }
+    };
+
     // Modal close buttons
     document.querySelectorAll('.btn-modal-close').forEach(btn => {
-      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.close;
+        if (targetId === 'modal-difficulty') {
+          _handleDismissDifficultyModal();
+        } else if (targetId === 'modal-buy-hint') {
+          closeBuyHintModal();
+        } else if (targetId === 'modal-zodiac-unlock') {
+          _closeZodiacUnlockModal(false);
+        } else if (targetId) {
+          closeModal(targetId);
+        }
+      });
     });
 
     // Pause overlay click to resume safely
@@ -1802,9 +1985,8 @@ const App = (() => {
           closeBuyHintModal();
           return;
         }
-        if (overlay.id === 'modal-pause') {
-          overlay.classList.add('hidden');
-          resumeGame();
+        if (overlay.id === 'modal-difficulty') {
+          _handleDismissDifficultyModal();
           return;
         }
         if (overlay.id === 'modal-confirm') {
@@ -1851,9 +2033,8 @@ const App = (() => {
         const openDismissable = document.querySelector('.modal-overlay:not(.hidden)');
         if (openDismissable) {
           e.preventDefault();
-          if (openDismissable.id === 'modal-pause') {
-            openDismissable.classList.add('hidden');
-            resumeGame();
+          if (openDismissable.id === 'modal-difficulty') {
+            _handleDismissDifficultyModal();
           } else {
             openDismissable.classList.add('hidden');
           }
@@ -1861,76 +2042,82 @@ const App = (() => {
         }
       }
 
+      const activeEl = document.activeElement;
+      const isTyping = !!(activeEl && (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || activeEl.isContentEditable));
+      const reviveEl = document.getElementById('modal-revive');
+      const gameoverEl = document.getElementById('modal-gameover');
+      const buyHintEl = document.getElementById('modal-buy-hint');
+      const reviveOpen = !!(reviveEl && !reviveEl.classList.contains('hidden'));
+      const gameoverOpen = !!(gameoverEl && !gameoverEl.classList.contains('hidden'));
+      const buyHintOpen = !!(buyHintEl && !buyHintEl.classList.contains('hidden'));
+      const hasOpenModal = reviveOpen || gameoverOpen || buyHintOpen || !!document.querySelector('.modal-overlay:not(.hidden)');
+
       const splashScreen = document.getElementById('screen-splash');
       if (splashScreen && splashScreen.classList.contains('active')) {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (!hasOpenModal && (e.key === 'Enter' || e.key === ' ')) {
           navigateToLobby(e);
           return;
         }
       }
 
-      if (isInteractionLocked) return;
-      if (!Game.isActive()) return;
+      if (isInteractionLocked || isStartingGame) return;
 
-      // Space shortcut to toggle pause in gameplay (guarded against critical modals & end states)
+      const gameScreen = document.getElementById('screen-game');
+      const isGameplay = !!(gameScreen && gameScreen.classList.contains('active'));
+      if (!isGameplay) return;
+
+      // Block Space from triggering focused buttons on critical modals (even if Game is finished)
       if (e.key === ' ' || e.code === 'Space') {
-        const gameScreen = document.getElementById('screen-game');
-        const isGameplay = gameScreen && gameScreen.classList.contains('active');
-        const reviveOpen = !document.getElementById('modal-revive')?.classList.contains('hidden');
-        const gameoverOpen = !document.getElementById('modal-gameover')?.classList.contains('hidden');
-        const buyHintOpen = !document.getElementById('modal-buy-hint')?.classList.contains('hidden');
-        const hasActiveModal = reviveOpen || gameoverOpen || buyHintOpen || !!document.querySelector('.modal-overlay:not(.hidden)');
+        if (isTyping) return;
         const curState = Game.getState();
         const isBlockedState = !curState || curState.isFinished || curState.isGameOver || (curState.mistakes || 0) >= 3;
-        const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-
-        if (isGameplay && !isTyping) {
-          if (hasActiveModal || isBlockedState) {
-            if (reviveOpen || gameoverOpen || buyHintOpen || isBlockedState) {
-              e.preventDefault();
-            }
-            return;
+        if (hasOpenModal || isBlockedState) {
+          if (reviveOpen || gameoverOpen || buyHintOpen || isBlockedState) {
+            e.preventDefault();
           }
-          e.preventDefault();
-          if (document.activeElement && document.activeElement.blur) {
-            document.activeElement.blur();
-          }
-          Game.togglePause();
           return;
         }
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        if (activeEl && typeof activeEl.blur === 'function') {
+          activeEl.blur();
+        }
+        Game.togglePause();
+        return;
       }
+
+      // Never execute gameplay shortcuts while any modal is open or user is typing
+      if (hasOpenModal || isTyping) return;
+      if (!Game.isActive()) return;
 
       const state = Game.getState();
       if (!state || state.isPaused || state.isFinished || state.isGameOver || (state.mistakes || 0) >= 3) return;
 
       const key = e.key;
-      if (key >= '1' && key <= '9') {
-        const n = parseInt(key);
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+
+      if (!hasModifier && key >= '1' && key <= '9') {
+        const n = parseInt(key, 10);
         if (state.fastFillMode) {
           Game.selectFastFillDigit(n);
         } else {
           Game.placeNumber(n);
         }
-      } else if (key === 'Backspace' || key === 'Delete') {
+      } else if (!hasModifier && (key === 'Backspace' || key === 'Delete')) {
         Game.erase();
-      } else if (key === 'z' && (e.ctrlKey || e.metaKey)) {
+      } else if ((key === 'z' || key === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         handleUndo();
-      } else if (key === 'n' || key === 'N') {
+      } else if (!hasModifier && !e.repeat && (key === 'n' || key === 'N')) {
         Game.toggleNotes();
-      } else if (key === 'a' || key === 'A') {
-        const res = Game.toggleAutoNotes();
-        if (res && res.penaltyJustApplied > 0) {
-          const msg = isEn()
-            ? `Fast Notes: -${res.penaltyJustApplied} pts (deducted at game end)`
-            : `Bút chì nhanh: -${res.penaltyJustApplied}đ (trừ vào tổng kết khi kết thúc ván)`;
-          if (typeof App !== 'undefined' && App.toast) {
-            App.toast(msg, 'warning');
-          }
-        }
-      } else if (key === 'f' || key === 'F') {
+      } else if (!hasModifier && !e.repeat && (key === 'a' || key === 'A')) {
+        handleToggleAutoNotes();
+      } else if (!hasModifier && !e.repeat && (key === 'f' || key === 'F')) {
         Game.toggleFastFill();
-      } else if (key === 'h' || key === 'H') {
+      } else if (!hasModifier && !e.repeat && (key === 'h' || key === 'H')) {
         if ((state.hints || 0) > 0) {
           Game.useHint();
         } else {
@@ -1938,15 +2125,29 @@ const App = (() => {
         }
       }
 
-      // Arrow key navigation
-      if (state.selectedCell && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) {
+      // Arrow key navigation (moves cursor only; never auto-places or toggles locked digit in Fast-Fill)
+      if (!hasModifier && state.selectedCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) {
         e.preventDefault();
         let { row, col } = state.selectedCell;
         if (key === 'ArrowUp') row = Math.max(0, row - 1);
         else if (key === 'ArrowDown') row = Math.min(8, row + 1);
         else if (key === 'ArrowLeft') col = Math.max(0, col - 1);
         else if (key === 'ArrowRight') col = Math.min(8, col + 1);
-        Game.selectCell(row, col);
+        if (state.fastFillMode) {
+          if (typeof Game.moveSelection === 'function') {
+            Game.moveSelection(row, col);
+          } else {
+            state.selectedCell = { row, col };
+            if (typeof UIBoard !== 'undefined' && typeof UIBoard.render === 'function') {
+              UIBoard.render(state);
+            }
+            if (typeof UIControls !== 'undefined' && typeof UIControls.update === 'function') {
+              UIControls.update(state);
+            }
+          }
+        } else {
+          Game.selectCell(row, col);
+        }
       }
     });
 
@@ -2002,6 +2203,7 @@ const App = (() => {
     showToast,
     toast: showToast,
     handleUndo,
+    handleToggleAutoNotes,
     confirm,
     showInfoModal,
     goToLobby: _goToLobby,

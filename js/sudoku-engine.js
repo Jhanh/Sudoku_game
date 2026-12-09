@@ -52,19 +52,26 @@ const SudokuEngine = (() => {
   }
   const PEERS_ARR = PEERS.map(s => Array.from(s));
 
-  /* ---------- utility ---------- */
-  function shuffle(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+  // Precomputed cell coordinates & 10-bit popcount table for fast solver loops
+  const ROW_OF = new Uint8Array(81);
+  const COL_OF = new Uint8Array(81);
+  const BOX_OF = new Uint8Array(81);
+  for (let i = 0; i < 81; i++) {
+    const r = (i / 9) | 0;
+    const c = i - r * 9;
+    ROW_OF[i] = r;
+    COL_OF[i] = c;
+    BOX_OF[i] = ((r / 3) | 0) * 3 + ((c / 3) | 0);
   }
 
+  const POPCOUNT = new Uint8Array(1024);
+  for (let m = 1; m < 1024; m++) {
+    POPCOUNT[m] = POPCOUNT[m >> 1] + (m & 1);
+  }
+
+  /* ---------- utility ---------- */
   function popcount(n) {
-    let c = 0;
-    while (n > 0) { c += n & 1; n >>= 1; }
-    return c;
+    return POPCOUNT[n & 0x3FF];
   }
 
   function getSingleDigit(mask) {
@@ -87,64 +94,153 @@ const SudokuEngine = (() => {
     return true;
   }
 
-  /* ---------- generate full solution ---------- */
-  function fillBoard(board) {
-    for (let i = 0; i < 81; i++) {
-      if (board[i] === 0) {
-        const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-        const row = Math.floor(i / 9), col = i % 9;
-        for (const n of nums) {
-          if (isValidPlacement(board, row, col, n)) {
-            board[i] = n;
-            if (fillBoard(board)) return true;
-            board[i] = 0;
-          }
-        }
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /* ---------- count solutions (bitmask-accelerated) ---------- */
+  /* ---------- count solutions (bitmask + MRV heuristic) ---------- */
   function countSolutions(board, limit) {
+    const maxLimit = limit > 0 ? limit : 2;
     const rows = new Uint16Array(9);
     const cols = new Uint16Array(9);
     const boxes = new Uint16Array(9);
+    const empties = new Uint8Array(81);
+    let emptyLen = 0;
 
     for (let i = 0; i < 81; i++) {
-      if (board[i]) {
-        const r = Math.floor(i / 9), c = i % 9;
-        const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-        const bit = 1 << board[i];
+      const v = board[i];
+      if (v) {
+        const r = ROW_OF[i], c = COL_OF[i], b = BOX_OF[i];
+        const bit = 1 << v;
+        if ((rows[r] & bit) || (cols[c] & bit) || (boxes[b] & bit)) {
+          return 0;
+        }
         rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
+      } else {
+        empties[emptyLen++] = i;
       }
     }
 
     let count = 0;
-    function solve(pos) {
-      if (count >= limit) return;
-      while (pos < 81 && board[pos] !== 0) pos++;
-      if (pos === 81) { count++; return; }
 
-      const r = Math.floor(pos / 9), c = pos % 9;
-      const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-      const used = rows[r] | cols[c] | boxes[b];
+    function solve(k) {
+      if (count >= maxLimit) return;
+      if (k === emptyLen) { count++; return; }
 
-      for (let n = 1; n <= 9; n++) {
-        const bit = 1 << n;
-        if (!(used & bit)) {
-          board[pos] = n;
-          rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
-          solve(pos + 1);
-          board[pos] = 0;
-          rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit;
+      // Minimum Remaining Values (MRV): pick empty cell with fewest valid candidates
+      let bestIdx = k;
+      let bestMask = 0;
+      let minCands = 10;
+
+      for (let j = k; j < emptyLen; j++) {
+        const pos = empties[j];
+        const mask = (~(rows[ROW_OF[pos]] | cols[COL_OF[pos]] | boxes[BOX_OF[pos]])) & 0x3FE;
+        if (mask === 0) return;
+        const cands = POPCOUNT[mask];
+        if (cands < minCands) {
+          minCands = cands;
+          bestIdx = j;
+          bestMask = mask;
+          if (cands === 1) break;
         }
       }
+
+      const pos = empties[bestIdx];
+      empties[bestIdx] = empties[k];
+      empties[k] = pos;
+
+      const r = ROW_OF[pos], c = COL_OF[pos], b = BOX_OF[pos];
+      let avail = bestMask;
+
+      while (avail) {
+        const bit = avail & -avail;
+        avail ^= bit;
+        rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
+        solve(k + 1);
+        rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit;
+        if (count >= maxLimit) break;
+      }
+
+      empties[k] = empties[bestIdx];
+      empties[bestIdx] = pos;
     }
 
     solve(0);
     return count;
+  }
+
+  /* Fast check: given puzzle with pos cleared (known solution has backup at pos),
+     returns true iff NO alternative solution exists with a digit != backup at pos. */
+  function _isRemovalUnique(puzzle, pos, backup) {
+    const r0 = ROW_OF[pos], c0 = COL_OF[pos], b0 = BOX_OF[pos];
+    const rows = new Uint16Array(9);
+    const cols = new Uint16Array(9);
+    const boxes = new Uint16Array(9);
+    const empties = new Uint8Array(81);
+    let emptyLen = 0;
+
+    for (let i = 0; i < 81; i++) {
+      const v = puzzle[i];
+      if (v) {
+        const bit = 1 << v;
+        rows[ROW_OF[i]] |= bit;
+        cols[COL_OF[i]] |= bit;
+        boxes[BOX_OF[i]] |= bit;
+      } else if (i !== pos) {
+        empties[emptyLen++] = i;
+      }
+    }
+
+    // Try every valid digit OTHER than backup at pos; if none is satisfiable, unique!
+    let altMask = (~(rows[r0] | cols[c0] | boxes[b0])) & 0x3FE & ~(1 << backup);
+    if (altMask === 0) return true; // Naked single: immediately unique
+
+    function hasAny(k) {
+      if (k === emptyLen) return true;
+      let bestIdx = k;
+      let bestMask = 0;
+      let minCands = 10;
+      for (let j = k; j < emptyLen; j++) {
+        const p = empties[j];
+        const mask = (~(rows[ROW_OF[p]] | cols[COL_OF[p]] | boxes[BOX_OF[p]])) & 0x3FE;
+        if (mask === 0) return false;
+        const cands = POPCOUNT[mask];
+        if (cands < minCands) {
+          minCands = cands;
+          bestIdx = j;
+          bestMask = mask;
+          if (cands === 1) break;
+        }
+      }
+      const p = empties[bestIdx];
+      empties[bestIdx] = empties[k];
+      empties[k] = p;
+
+      const r = ROW_OF[p], c = COL_OF[p], b = BOX_OF[p];
+      let avail = bestMask;
+      let found = false;
+      while (avail) {
+        const bit = avail & -avail;
+        avail ^= bit;
+        rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
+        if (hasAny(k + 1)) {
+          rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit;
+          found = true;
+          break;
+        }
+        rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit;
+      }
+
+      empties[k] = empties[bestIdx];
+      empties[bestIdx] = p;
+      return found;
+    }
+
+    while (altMask) {
+      const bit = altMask & -altMask;
+      altMask ^= bit;
+      rows[r0] |= bit; cols[c0] |= bit; boxes[b0] |= bit;
+      const dup = hasAny(0);
+      rows[r0] &= ~bit; cols[c0] &= ~bit; boxes[b0] &= ~bit;
+      if (dup) return false;
+    }
+    return true;
   }
 
   /* ---------- human-style logical solver & grader ----------
@@ -219,36 +315,53 @@ const SudokuEngine = (() => {
       }
       if (progressed) continue;
 
-      // Technique 2.1: Pointing Pairs / Box-Line Reduction (Intersections)
+      // Technique 2.1a: Pointing Pairs / Triples (Box -> Line intersection)
       let interProgress = false;
-      for (let b = 18; b < 27; b++) { // boxes are units 18..26
-        const box = UNITS[b];
+      for (let b = 0; b < 9; b++) {
+        const box = UNITS[18 + b];
+        const boxStartR = Math.floor(b / 3) * 3;
+        const boxStartC = (b % 3) * 3;
         for (let d = 1; d <= 9; d++) {
           const mask = 1 << d;
-          const matching = box.filter(idx => board[idx] === 0 && (candidates[idx] & mask));
-          if (matching.length >= 2 && matching.length <= 3) {
-            // Check if all in same row
-            const firstR = Math.floor(matching[0] / 9);
-            const sameR = matching.every(idx => Math.floor(idx / 9) === firstR);
+          let count = 0;
+          let firstR = -1;
+          let firstC = -1;
+          let sameR = true;
+          let sameC = true;
+          for (let k = 0; k < 9; k++) {
+            const ci = box[k];
+            if (board[ci] === 0 && (candidates[ci] & mask)) {
+              count++;
+              const r = Math.floor(ci / 9);
+              const c = ci % 9;
+              if (firstR === -1) {
+                firstR = r;
+                firstC = c;
+              } else {
+                if (r !== firstR) sameR = false;
+                if (c !== firstC) sameC = false;
+                if (!sameR && !sameC) break;
+              }
+            }
+          }
+          if (count >= 2 && count <= 3) {
+            const bit = ~mask;
             if (sameR) {
-              const bit = ~mask;
               for (let c = 0; c < 9; c++) {
-                const idx = firstR * 9 + c;
-                if (!box.includes(idx) && board[idx] === 0 && (candidates[idx] & mask)) {
-                  candidates[idx] &= bit;
+                if (c >= boxStartC && c < boxStartC + 3) continue;
+                const ci = firstR * 9 + c;
+                if (board[ci] === 0 && (candidates[ci] & mask)) {
+                  candidates[ci] &= bit;
                   interProgress = true;
                 }
               }
             }
-            // Check if all in same column
-            const firstC = matching[0] % 9;
-            const sameC = matching.every(idx => idx % 9 === firstC);
             if (sameC) {
-              const bit = ~mask;
               for (let r = 0; r < 9; r++) {
-                const idx = r * 9 + firstC;
-                if (!box.includes(idx) && board[idx] === 0 && (candidates[idx] & mask)) {
-                  candidates[idx] &= bit;
+                if (r >= boxStartR && r < boxStartR + 3) continue;
+                const ci = r * 9 + firstC;
+                if (board[ci] === 0 && (candidates[ci] & mask)) {
+                  candidates[ci] &= bit;
                   interProgress = true;
                 }
               }
@@ -256,6 +369,84 @@ const SudokuEngine = (() => {
           }
         }
       }
+
+      // Technique 2.1b: Box-Line Reduction / Claiming (Line -> Box intersection)
+      for (let r = 0; r < 9; r++) {
+        const bRow = Math.floor(r / 3);
+        const boxStartR = bRow * 3;
+        for (let d = 1; d <= 9; d++) {
+          const mask = 1 << d;
+          let count = 0;
+          let firstBoxCol = -1;
+          let sameBox = true;
+          for (let c = 0; c < 9; c++) {
+            const ci = r * 9 + c;
+            if (board[ci] === 0 && (candidates[ci] & mask)) {
+              count++;
+              const bCol = Math.floor(c / 3);
+              if (firstBoxCol === -1) {
+                firstBoxCol = bCol;
+              } else if (bCol !== firstBoxCol) {
+                sameBox = false;
+                break;
+              }
+            }
+          }
+          if (sameBox && count >= 2 && count <= 3) {
+            const bit = ~mask;
+            const boxStartC = firstBoxCol * 3;
+            for (let rr = boxStartR; rr < boxStartR + 3; rr++) {
+              if (rr === r) continue;
+              for (let cc = boxStartC; cc < boxStartC + 3; cc++) {
+                const bi = rr * 9 + cc;
+                if (board[bi] === 0 && (candidates[bi] & mask)) {
+                  candidates[bi] &= bit;
+                  interProgress = true;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      for (let c = 0; c < 9; c++) {
+        const bCol = Math.floor(c / 3);
+        const boxStartC = bCol * 3;
+        for (let d = 1; d <= 9; d++) {
+          const mask = 1 << d;
+          let count = 0;
+          let firstBoxRow = -1;
+          let sameBox = true;
+          for (let r = 0; r < 9; r++) {
+            const ci = r * 9 + c;
+            if (board[ci] === 0 && (candidates[ci] & mask)) {
+              count++;
+              const bRow = Math.floor(r / 3);
+              if (firstBoxRow === -1) {
+                firstBoxRow = bRow;
+              } else if (bRow !== firstBoxRow) {
+                sameBox = false;
+                break;
+              }
+            }
+          }
+          if (sameBox && count >= 2 && count <= 3) {
+            const bit = ~mask;
+            const boxStartR = firstBoxRow * 3;
+            for (let rr = boxStartR; rr < boxStartR + 3; rr++) {
+              for (let cc = boxStartC; cc < boxStartC + 3; cc++) {
+                if (cc === c) continue;
+                const bi = rr * 9 + cc;
+                if (board[bi] === 0 && (candidates[bi] & mask)) {
+                  candidates[bi] &= bit;
+                  interProgress = true;
+                }
+              }
+            }
+          }
+        }
+      }
+
       if (interProgress) {
         if (highestLevel < 2) highestLevel = 2;
         continue;
@@ -296,74 +487,191 @@ const SudokuEngine = (() => {
     return { solved, grade, highestLevel };
   }
 
-  /* ---------- generate puzzle ---------- */
-  function generate(difficulty) {
-    const givensRanges = {
-      easy:   [38, 45],
-      medium: [30, 35],
-      hard:   [24, 28]
-    };
-    const [minG, maxG] = givensRanges[difficulty] || [32, 36];
-    const targetGivens = minG + Math.floor(Math.random() * (maxG - minG + 1));
-    const targetRemove = 81 - targetGivens;
+  /* ---------- shared puzzle generator with pluggable RNG ---------- */
+  const GIVENS_RANGES = {
+    easy:   [38, 45],
+    medium: [30, 35],
+    hard:   [24, 28]
+  };
 
-    // Up to 30 attempts to find a puzzle matching the exact logical criteria
-    for (let attempt = 0; attempt < 30; attempt++) {
+  function _fillBoardWithRng(board, rngFunc) {
+    const rows = new Uint16Array(9);
+    const cols = new Uint16Array(9);
+    const boxes = new Uint16Array(9);
+
+    // Fill the 3 independent diagonal 3x3 boxes directly
+    for (let d = 0; d < 3; d++) {
+      const nums = shuffleWith([1, 2, 3, 4, 5, 6, 7, 8, 9], rngFunc);
+      let k = 0;
+      for (let r = d * 3; r < d * 3 + 3; r++) {
+        for (let c = d * 3; c < d * 3 + 3; c++) {
+          const n = nums[k++];
+          const i = r * 9 + c;
+          const bit = 1 << n;
+          board[i] = n;
+          rows[r] |= bit;
+          cols[c] |= bit;
+          boxes[BOX_OF[i]] |= bit;
+        }
+      }
+    }
+
+    const empties = [];
+    for (let i = 0; i < 81; i++) {
+      if (board[i] === 0) empties.push(i);
+    }
+
+    function fill(k) {
+      if (k === empties.length) return true;
+      const pos = empties[k];
+      const r = ROW_OF[pos], c = COL_OF[pos], b = BOX_OF[pos];
+      const used = rows[r] | cols[c] | boxes[b];
+      const cands = [];
+      for (let n = 1; n <= 9; n++) {
+        if (!(used & (1 << n))) cands.push(n);
+      }
+      shuffleWith(cands, rngFunc);
+      for (let j = 0; j < cands.length; j++) {
+        const n = cands[j];
+        const bit = 1 << n;
+        board[pos] = n;
+        rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit;
+        if (fill(k + 1)) return true;
+        board[pos] = 0;
+        rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit;
+      }
+      return false;
+    }
+
+    return fill(0);
+  }
+
+  function _isBetterCandidate(diff, next, best, maxG) {
+    if (!best) return true;
+    const nextInRange = next.actualGivens <= maxG;
+    const bestInRange = best.actualGivens <= maxG;
+    if (nextInRange !== bestInRange) return nextInRange;
+
+    if (diff === 'hard') {
+      if (next.logic.highestLevel !== best.logic.highestLevel) {
+        return next.logic.highestLevel > best.logic.highestLevel;
+      }
+      return next.actualGivens < best.actualGivens;
+    }
+    if (diff === 'medium') {
+      const nextScore = (next.logic.solved && next.logic.highestLevel === 2) ? 3
+        : (next.logic.solved && next.logic.highestLevel === 1) ? 2 : 1;
+      const bestScore = (best.logic.solved && best.logic.highestLevel === 2) ? 3
+        : (best.logic.solved && best.logic.highestLevel === 1) ? 2 : 1;
+      if (nextScore !== bestScore) return nextScore > bestScore;
+      return next.actualGivens < best.actualGivens;
+    }
+    // easy: prefer solved Level 1
+    const nextEasy = (next.logic.solved && next.logic.highestLevel === 1) ? 1 : 0;
+    const bestEasy = (best.logic.solved && best.logic.highestLevel === 1) ? 1 : 0;
+    if (nextEasy !== bestEasy) return nextEasy > bestEasy;
+    return next.actualGivens > best.actualGivens;
+  }
+
+  function _generateWithRng(difficulty, rngFunc) {
+    const diff = GIVENS_RANGES[difficulty] ? difficulty : 'medium';
+    const [minG, maxG] = GIVENS_RANGES[diff];
+    const maxAttempts = diff === 'hard' ? 28 : 24;
+    const maxRemove = 81 - minG;
+    let bestCandidate = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const targetGivens = minG + Math.floor(rngFunc() * (maxG - minG + 1));
+      const targetRemove = 81 - targetGivens;
+
       const solution = new Array(81).fill(0);
-      fillBoard(solution);
+      _fillBoardWithRng(solution, rngFunc);
 
       const puzzle = [...solution];
-      const positions = shuffle([...Array(81).keys()]);
+      const positions = shuffleWith([...Array(81).keys()], rngFunc);
       let removed = 0;
+      let posCursor = 0;
 
-      for (const pos of positions) {
+      for (; posCursor < 81; posCursor++) {
         if (removed >= targetRemove) break;
+        const pos = positions[posCursor];
         const backup = puzzle[pos];
         puzzle[pos] = 0;
 
         // Uniqueness check: must have strictly 1 solution
-        if (countSolutions([...puzzle], 2) === 1) {
+        if (_isRemovalUnique(puzzle, pos, backup)) {
           removed++;
         } else {
           puzzle[pos] = backup;
         }
       }
 
-      const actualGivens = 81 - removed;
-      const logic = solveLogical(puzzle);
+      let actualGivens = 81 - removed;
+      let logic = solveLogical(puzzle);
 
-      if (difficulty === 'easy') {
-        // Easy must be 100% solvable using only Singles (Naked & Hidden Singles)
-        if (logic.solved && logic.highestLevel === 1) {
+      // For hard puzzles within <= maxG that have not yet reached Level 3, continue digging down to minG
+      if (diff === 'hard' && logic.highestLevel < 3 && removed < maxRemove) {
+        for (; posCursor < 81 && removed < maxRemove; posCursor++) {
+          const pos = positions[posCursor];
+          const backup = puzzle[pos];
+          puzzle[pos] = 0;
+          if (_isRemovalUnique(puzzle, pos, backup)) {
+            removed++;
+            actualGivens = 81 - removed;
+            if (actualGivens <= maxG) {
+              logic = solveLogical(puzzle);
+              if (logic.highestLevel >= 3) break;
+            }
+          } else {
+            puzzle[pos] = backup;
+          }
+        }
+      }
+
+      if (diff === 'easy') {
+        if (logic.solved && logic.highestLevel === 1 && actualGivens <= maxG) {
           return { puzzle, solution };
         }
-      } else if (difficulty === 'medium') {
-        // Medium requires Level 2 or <= 33 givens with standard solving
-        if (logic.solved && (logic.highestLevel === 2 || actualGivens <= 33)) {
+      } else if (diff === 'medium') {
+        if (logic.solved && actualGivens <= maxG && (logic.highestLevel === 2 || (attempt >= 5 && actualGivens <= 33))) {
           return { puzzle, solution };
         }
       } else {
-        // Hard has 24-28 givens with unique solution guaranteed
-        if (actualGivens <= 28) {
+        // Hard enforces Level 3 deduction and <= maxG (28) givens
+        if (actualGivens <= maxG && logic.highestLevel >= 3) {
           return { puzzle, solution };
         }
       }
+
+      const cand = { puzzle, solution, actualGivens, logic };
+      if (_isBetterCandidate(diff, cand, bestCandidate, maxG)) {
+        bestCandidate = cand;
+      }
     }
 
-    // High-performance fallback guaranteeing valid unique puzzle under any circumstance
+    if (bestCandidate) {
+      return { puzzle: bestCandidate.puzzle, solution: bestCandidate.solution };
+    }
+
+    // Defensive fallback guaranteeing valid unique puzzle under any circumstance
     const solution = new Array(81).fill(0);
-    fillBoard(solution);
+    _fillBoardWithRng(solution, rngFunc);
     const puzzle = [...solution];
-    const positions = shuffle([...Array(81).keys()]);
+    const positions = shuffleWith([...Array(81).keys()], rngFunc);
     let removed = 0;
     for (const pos of positions) {
       if (removed >= 81 - maxG) break;
       const backup = puzzle[pos];
       puzzle[pos] = 0;
-      if (countSolutions([...puzzle], 2) === 1) removed++;
+      if (_isRemovalUnique(puzzle, pos, backup)) removed++;
       else puzzle[pos] = backup;
     }
     return { puzzle, solution };
+  }
+
+  /* ---------- generate puzzle ---------- */
+  function generate(difficulty) {
+    return _generateWithRng(difficulty, Math.random);
   }
 
   /* ---------- seeded PRNG (Mulberry32) for deterministic daily puzzles ---------- */
@@ -419,85 +727,7 @@ const SudokuEngine = (() => {
     const diff = difficulty || getDailyDifficulty(dateStr);
     const seed = _hashString('daily_puzzle_' + dateStr + '_' + diff);
     const rng = _seededRng(seed);
-
-    const givensRanges = {
-      easy:   [38, 45],
-      medium: [30, 35],
-      hard:   [24, 28]
-    };
-    const [minG, maxG] = givensRanges[diff] || [30, 35];
-    const targetGivens = minG + Math.floor(rng() * (maxG - minG + 1));
-    const targetRemove = 81 - targetGivens;
-
-    function fillBoardSeeded(board, rngFunc) {
-      for (let i = 0; i < 81; i++) {
-        if (board[i] === 0) {
-          const nums = shuffleWith([1, 2, 3, 4, 5, 6, 7, 8, 9], rngFunc);
-          const row = Math.floor(i / 9), col = i % 9;
-          for (const n of nums) {
-            if (isValidPlacement(board, row, col, n)) {
-              board[i] = n;
-              if (fillBoardSeeded(board, rngFunc)) return true;
-              board[i] = 0;
-            }
-          }
-          return false;
-        }
-      }
-      return true;
-    }
-
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const solution = new Array(81).fill(0);
-      fillBoardSeeded(solution, rng);
-
-      const puzzle = [...solution];
-      const positions = shuffleWith([...Array(81).keys()], rng);
-      let removed = 0;
-
-      for (const pos of positions) {
-        if (removed >= targetRemove) break;
-        const backup = puzzle[pos];
-        puzzle[pos] = 0;
-
-        if (countSolutions([...puzzle], 2) === 1) {
-          removed++;
-        } else {
-          puzzle[pos] = backup;
-        }
-      }
-
-      const actualGivens = 81 - removed;
-      const logic = solveLogical(puzzle);
-
-      if (diff === 'easy') {
-        if (logic.solved && logic.highestLevel === 1) {
-          return { puzzle, solution, difficulty: diff };
-        }
-      } else if (diff === 'medium') {
-        if (logic.solved && (logic.highestLevel === 2 || actualGivens <= 33)) {
-          return { puzzle, solution, difficulty: diff };
-        }
-      } else {
-        if (actualGivens <= 28) {
-          return { puzzle, solution, difficulty: diff };
-        }
-      }
-    }
-
-    // Deterministic fallback
-    const solution = new Array(81).fill(0);
-    fillBoardSeeded(solution, rng);
-    const puzzle = [...solution];
-    const positions = shuffleWith([...Array(81).keys()], rng);
-    let removed = 0;
-    for (const pos of positions) {
-      if (removed >= 81 - maxG) break;
-      const backup = puzzle[pos];
-      puzzle[pos] = 0;
-      if (countSolutions([...puzzle], 2) === 1) removed++;
-      else puzzle[pos] = backup;
-    }
+    const { puzzle, solution } = _generateWithRng(diff, rng);
     return { puzzle, solution, difficulty: diff };
   }
 
@@ -545,6 +775,12 @@ const SudokuEngine = (() => {
 
   /* ---------- smart hint with human logical explanation ---------- */
   function getSmartHint(current, solution) {
+    if (
+      !Array.isArray(current) || current.length !== 81 ||
+      !Array.isArray(solution) || solution.length !== 81
+    ) {
+      return null;
+    }
     const { rows, cols, boxes } = _buildBitmasks(current);
 
     const candidates = new Uint16Array(81);

@@ -33,13 +33,20 @@ const Sound = (() => {
 
   /* ---------- AudioContext Initializer & Unlocker ---------- */
   function _getAudioContext() {
+    if (typeof window === 'undefined') return null;
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
-      ctx = new AudioCtx();
-      masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(isMuted ? 0 : 0.85, ctx.currentTime);
-      masterGain.connect(ctx.destination);
+      try {
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(isMuted ? 0 : 0.85, ctx.currentTime);
+        masterGain.connect(ctx.destination);
+      } catch (e) {
+        ctx = null;
+        masterGain = null;
+        return null;
+      }
     }
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -56,7 +63,7 @@ const Sound = (() => {
 
   /* ---------- Helpers ---------- */
   function _canPlay() {
-    return !isMuted && (window.AudioContext || window.webkitAudioContext);
+    return !isMuted && typeof window !== 'undefined' && Boolean(window.AudioContext || window.webkitAudioContext);
   }
 
   /* ---------- Procedural Synthesizers ---------- */
@@ -414,6 +421,7 @@ const Sound = (() => {
   }
 
   function updateToggleButtons() {
+    if (typeof document === 'undefined') return;
     const buttons = document.querySelectorAll('.btn-sound-toggle');
     buttons.forEach(btn => {
       btn.innerHTML = isMuted ? _getSoundOffIcon() : _getSoundOnIcon();
@@ -459,7 +467,7 @@ const Sound = (() => {
   }
 
   function init() {
-    if (initialized) return;
+    if (initialized || typeof window === 'undefined' || typeof document === 'undefined') return;
     initialized = true;
 
     // Load saved preference
@@ -470,23 +478,29 @@ const Sound = (() => {
     }
 
     // Unlock on first user gesture anywhere
-    const unlockHandler = () => {
-      _unlock();
-      window.removeEventListener('pointerdown', unlockHandler);
-      window.removeEventListener('keydown', unlockHandler);
-    };
-    window.addEventListener('pointerdown', unlockHandler, { passive: true });
-    window.addEventListener('keydown', unlockHandler, { passive: true });
+    if (typeof window.addEventListener === 'function') {
+      const unlockHandler = () => {
+        _unlock();
+        if (typeof window.removeEventListener === 'function') {
+          window.removeEventListener('pointerdown', unlockHandler);
+          window.removeEventListener('keydown', unlockHandler);
+        }
+      };
+      window.addEventListener('pointerdown', unlockHandler, { passive: true });
+      window.addEventListener('keydown', unlockHandler, { passive: true });
+    }
 
     // Bind all sound toggle buttons
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('.btn-sound-toggle');
-      if (btn) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggle();
-      }
-    });
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-sound-toggle');
+        if (btn) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggle();
+        }
+      });
+    }
 
     updateToggleButtons();
   }

@@ -27,6 +27,7 @@ erDiagram
         int score "Điểm trận đấu hiện tại"
         int mistakes "Số lỗi đã mắc (0..3)"
         int reviveCount "Số lần đã hồi sinh trong ván"
+        int revivePenalties "Tổng chi phí bù điểm hồi sinh đã trừ trong ván"
         int hints "Số lượt gợi ý miễn phí còn lại (0..3)"
         int hintsUsed "Tổng số gợi ý đã dùng"
         int hintsBought "Số lượt gợi ý đã đổi bằng điểm Hồ sơ"
@@ -109,7 +110,7 @@ erDiagram
 
 $$\text{Final Score} = \text{round}\Big(\max\big(0,\; \text{InMatchScore} - \text{AutoNotesPenalty}\big) \times \text{TimeMultiplier}\Big)$$
 
-Trong đó $\text{InMatchScore}$ là điểm số trực tiếp trong ván (đã cộng từng ô nhân hệ số chuỗi đúng, cộng thưởng hoàn hảo nếu 0 lỗi, trừ phạt lỗi sai, trừ phạt 3 gợi ý đầu và trừ chi phí bù điểm hồi sinh, luôn giữ sàn $\ge 0$).
+Trong đó $\text{InMatchScore}$ là điểm số trực tiếp trong ván (đã cộng từng ô nhân hệ số chuỗi đúng, cộng thưởng hoàn hảo nếu 0 lỗi, trừ phạt lỗi sai, trừ phạt 3 gợi ý đầu và trừ chi phí bù điểm hồi sinh `revivePenalties`, luôn giữ sàn $\ge 0$). Trong `Game.getScoreBreakdown()`, phần thưởng chuỗi `comboBonus` cộng bù đầy đủ `revivePenalties` (`Math.max(0, (rawScore + hintPenalties + wrongPenalties + revivePenalties - perfectBonus) - baseScore)`), và 9 cấp bậc Hồ sơ đọc trực tiếp `Storage.getTotalPermanentScore()`.
 
 ```mermaid
 flowchart TD
@@ -166,7 +167,7 @@ flowchart TD
     subgraph IMPORT_FLOW ["📥 2. Quy trình nhập dữ liệu (Storage.importData)"]
         I_ACT["Người chơi bấm 'Nhập tệp' & chọn tệp .json"]
         I_CONFIRM["Hộp thoại xác nhận cảnh báo ghi đè dữ liệu hiện tại"]
-        I_VALID["Kiểm tra schema hợp lệ (xác thực mảng current & solution<br/>của ván dở, khôi phục zodiacEaster & zodiac/zodiacAuto, gộp ngày)"]
+        I_VALID["Xác thực nguyên tử trước khi ghi (phân tích JSON thô,<br/>kiểm tra mảng 81 số puzzle/current/solution, làm sạch khóa,<br/>khôi phục zodiacEaster & gộp ngày bảo toàn trạng thái 'win')"]
         I_SYNC["Cập nhật LocalStorage & đồng bộ giao diện tức thì<br/>(Chủ đề Sáng/Tối & cung hoàng đạo, Ngôn ngữ, Âm thanh, 4 sảnh)"]
         I_ACT --> I_CONFIRM --> I_VALID --> I_SYNC
     end

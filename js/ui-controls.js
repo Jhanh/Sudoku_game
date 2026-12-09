@@ -26,6 +26,7 @@ const UIControls = (() => {
   /* ---- build numpad ---- */
   function _buildNumpad() {
     const pad = document.getElementById('numpad');
+    if (!pad) return;
     pad.innerHTML = '';
     for (let n = 1; n <= 9; n++) {
       const btn = document.createElement('button');
@@ -46,7 +47,7 @@ const UIControls = (() => {
 
       btn.addEventListener('click', () => {
         const st = Game.getState();
-        if (!st || st.isPaused) return;
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
         if (st.fastFillMode) {
           Game.selectFastFillDigit(n);
         } else {
@@ -59,45 +60,55 @@ const UIControls = (() => {
 
   /* ---- bind tool buttons ---- */
   function _bindTools() {
-    document.getElementById('btn-undo').addEventListener('click', () => {
-      const st = Game.getState();
-      if (!st || st.isPaused) return;
-      if (typeof App !== 'undefined' && App.handleUndo) {
-        App.handleUndo();
-      } else {
-        Game.undo();
-      }
-    });
-    document.getElementById('btn-erase').addEventListener('click', () => {
-      const st = Game.getState();
-      if (!st || st.isPaused) return;
-      Game.erase();
-    });
-    document.getElementById('btn-fast-fill').addEventListener('click', () => {
-      const st = Game.getState();
-      if (!st || st.isPaused) return;
-      Game.toggleFastFill();
-    });
-    document.getElementById('btn-notes').addEventListener('click', () => {
-      const st = Game.getState();
-      if (!st || st.isPaused) return;
-      Game.toggleNotes();
-    });
+    const undoBtn = document.getElementById('btn-undo');
+    if (undoBtn) {
+      undoBtn.addEventListener('click', () => {
+        const st = Game.getState();
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        if (typeof App !== 'undefined' && typeof App.handleUndo === 'function') {
+          App.handleUndo();
+        } else {
+          Game.undo();
+        }
+      });
+    }
+
+    const eraseBtn = document.getElementById('btn-erase');
+    if (eraseBtn) {
+      eraseBtn.addEventListener('click', () => {
+        const st = Game.getState();
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        Game.erase();
+      });
+    }
+
+    const fastFillBtn = document.getElementById('btn-fast-fill');
+    if (fastFillBtn) {
+      fastFillBtn.addEventListener('click', () => {
+        const st = Game.getState();
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        Game.toggleFastFill();
+      });
+    }
+
+    const notesBtn = document.getElementById('btn-notes');
+    if (notesBtn) {
+      notesBtn.addEventListener('click', () => {
+        const st = Game.getState();
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        Game.toggleNotes();
+      });
+    }
 
     const autoNotesBtn = document.getElementById('btn-auto-notes');
     if (autoNotesBtn) {
       autoNotesBtn.addEventListener('click', () => {
         const st = Game.getState();
-        if (!st || st.isPaused) return;
-        const res = Game.toggleAutoNotes();
-        if (res && res.penaltyJustApplied > 0) {
-          const lang = typeof I18n !== 'undefined' ? I18n.getLanguage() : 'vi';
-          const msg = lang === 'en'
-            ? `Fast Notes: -${res.penaltyJustApplied} pts (deducted at game end)`
-            : `Bút chì nhanh: -${res.penaltyJustApplied}đ (trừ vào tổng kết khi kết thúc ván)`;
-          if (typeof App !== 'undefined' && App.toast) {
-            App.toast(msg, 'warning');
-          }
+        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        if (typeof App !== 'undefined' && typeof App.handleToggleAutoNotes === 'function') {
+          App.handleToggleAutoNotes();
+        } else {
+          Game.toggleAutoNotes();
         }
       });
     }
@@ -112,20 +123,27 @@ const UIControls = (() => {
       });
     }
 
-    document.getElementById('btn-hint').addEventListener('click', () => {
-      const st = Game.getState();
-      if (!st || st.isFinished || st.isPaused) return;
-      if (st.hints > 0) {
-        Game.useHint();
-      } else {
-        if (typeof App !== 'undefined' && App.showBuyHintModal) {
+    const hintBtn = document.getElementById('btn-hint');
+    if (hintBtn) {
+      hintBtn.addEventListener('click', () => {
+        const st = Game.getState();
+        if (!st || st.isFinished || st.isPaused || (st.mistakes || 0) >= 3) return;
+        if (st.hints > 0) {
+          Game.useHint();
+        } else if (typeof App !== 'undefined' && typeof App.showBuyHintModal === 'function') {
           App.showBuyHintModal();
         }
-      }
-    });
+      });
+    }
 
-    document.getElementById('btn-pause').addEventListener('click', () => Game.togglePause());
-    document.getElementById('btn-resume').addEventListener('click', () => Game.togglePause());
+    const pauseBtn = document.getElementById('btn-pause');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', () => Game.togglePause());
+    }
+    const resumeBtn = document.getElementById('btn-resume');
+    if (resumeBtn) {
+      resumeBtn.addEventListener('click', () => Game.togglePause());
+    }
   }
 
   /* ---- streak milestone glow & pop (Task P1-03 Option 2) ---- */
@@ -167,25 +185,69 @@ const UIControls = (() => {
 
     if (comboTimer) clearTimeout(comboTimer);
     comboTimer = setTimeout(() => {
-      streakEl.classList.remove('streak-pop-flash');
-      streakEl.innerHTML = `${iconSvg}<span>${normalText}</span>`;
       comboTimer = null;
+      const curEl = document.getElementById('info-streak');
+      if (!curEl) return;
+      curEl.classList.remove('streak-pop-flash');
+      const curState = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+      if (!curState || (curState.correctStreak || 0) < 11) {
+        curEl.className = 'streak-badge hidden';
+        return;
+      }
+      curEl.innerHTML = `${iconSvg}<span>${normalText}</span>`;
     }, 1200);
+  }
+
+  /* ---- structured timer rendering with Lucide pause indicator (no layout shift) ---- */
+  function _renderTimer(state) {
+    if (!state) return;
+    const timerEl = document.getElementById('info-timer');
+    if (!timerEl) return;
+
+    const isPaused = !!(state.isPaused && !state.isFinished);
+    const timeStr = Game.formatTime(state.timer || 0);
+
+    if (typeof timerEl.querySelector === 'function') {
+      let iconEl = timerEl.querySelector('.timer-pause-icon');
+      let digitsEl = timerEl.querySelector('.timer-digits');
+      if (!iconEl || !digitsEl) {
+        const pauseSvg = (typeof Icons !== 'undefined' && typeof Icons.get === 'function')
+          ? Icons.get('circle-pause', { size: 13 })
+          : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg>';
+        timerEl.innerHTML = `<span class="timer-pause-icon" aria-hidden="true">${pauseSvg}</span><span class="timer-digits"></span>`;
+        digitsEl = timerEl.querySelector('.timer-digits');
+      }
+      if (digitsEl) digitsEl.textContent = timeStr;
+      else timerEl.textContent = timeStr;
+    } else {
+      timerEl.textContent = timeStr;
+    }
+
+    timerEl.classList.toggle('timer-paused', isPaused);
+    timerEl.classList.toggle('is-paused', isPaused);
   }
 
   /* ---- update ---- */
   function update(state) {
     if (!state) return;
 
+    const effectivelyPaused = !!(state.isPaused && !state.isFinished);
+
     // Controls panel paused state lock
     const controlsPanel = document.querySelector('.controls-panel');
     if (controlsPanel) {
-      controlsPanel.classList.toggle('controls-paused', !!state.isPaused);
+      controlsPanel.classList.toggle('controls-paused', effectivelyPaused);
     }
 
     // Info bar
-    document.getElementById('info-difficulty').textContent = (typeof I18n !== 'undefined' ? I18n.t('diff_' + state.difficulty) : (Game.DIFF_LABELS[state.difficulty] || state.difficulty));
-    document.getElementById('info-score').textContent = state.score;
+    const diffEl = document.getElementById('info-difficulty');
+    if (diffEl) {
+      diffEl.textContent = (typeof I18n !== 'undefined' ? I18n.t('diff_' + state.difficulty) : ((Game.DIFF_LABELS && Game.DIFF_LABELS[state.difficulty]) || state.difficulty));
+    }
+    const scoreEl = document.getElementById('info-score');
+    if (scoreEl) {
+      scoreEl.textContent = state.score;
+    }
 
     const streakEl = document.getElementById('info-streak');
     const streak = state.correctStreak || 0;
@@ -225,19 +287,14 @@ const UIControls = (() => {
     }
 
     // Trigger visual streak pop & glow on crossing tier thresholds
-    if (!state.isPaused && streak !== lastRenderedStreak) {
+    if (!effectivelyPaused && streak !== lastRenderedStreak) {
       if (streak === 11 || streak === 21 || streak === 31 || (streak === 41 && lastRenderedStreak < 41)) {
         _triggerStreakPop(streak);
       }
     }
     lastRenderedStreak = streak;
 
-    const timerEl = document.getElementById('info-timer');
-    if (timerEl) {
-      const timeStr = Game.formatTime(state.timer);
-      timerEl.textContent = state.isPaused ? `⏸ ${timeStr}` : timeStr;
-      timerEl.classList.toggle('timer-paused', !!state.isPaused);
-    }
+    _renderTimer(state);
 
     const mistakesEl = document.getElementById('info-mistakes');
     if (mistakesEl) {
@@ -249,7 +306,7 @@ const UIControls = (() => {
     // Pause icon toggle
     const pauseBtn = document.getElementById('btn-pause');
     if (pauseBtn) {
-      if (state.isPaused) {
+      if (effectivelyPaused) {
         pauseBtn.innerHTML = typeof Icons !== 'undefined' ? Icons.get('circle-play', { size: 18 }) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>';
         pauseBtn.title = (typeof I18n !== 'undefined' ? I18n.t('btn_resume_tooltip') : 'Tiếp tục [Space]');
       } else {
@@ -259,15 +316,18 @@ const UIControls = (() => {
     }
 
     // Notes badge
+    const notesBtn = document.getElementById('btn-notes');
     const notesBadge = document.getElementById('notes-badge');
-    if (state.notesMode) {
-      notesBadge.textContent = 'ON';
-      notesBadge.className = 'tool-badge badge-count';
-      document.getElementById('btn-notes').classList.add('active');
-    } else {
-      notesBadge.textContent = 'OFF';
-      notesBadge.className = 'tool-badge badge-off';
-      document.getElementById('btn-notes').classList.remove('active');
+    if (notesBtn && notesBadge) {
+      if (state.notesMode) {
+        notesBadge.textContent = 'ON';
+        notesBadge.className = 'tool-badge badge-count';
+        notesBtn.classList.add('active');
+      } else {
+        notesBadge.textContent = 'OFF';
+        notesBadge.className = 'tool-badge badge-off';
+        notesBtn.classList.remove('active');
+      }
     }
 
     // Auto Notes badge & button state
@@ -301,13 +361,14 @@ const UIControls = (() => {
     }
 
     // Hint badge
-    document.getElementById('hint-badge').textContent = state.hints;
+    const hintBadge = document.getElementById('hint-badge');
+    if (hintBadge) hintBadge.textContent = state.hints;
 
     // Hint Explanation Banner
     const hintBanner = document.getElementById('hint-explanation-banner');
     const hintText = document.getElementById('hint-explanation-text');
     if (hintBanner && hintText) {
-      if (state.hintExplanation && !state.isPaused) {
+      if (state.hintExplanation && !effectivelyPaused) {
         const isEn = typeof I18n !== 'undefined' && I18n.getLanguage() === 'en';
         hintText.textContent = isEn ? state.hintExplanation.reasonEn : state.hintExplanation.reasonVi;
         hintBanner.classList.remove('hidden');
@@ -320,6 +381,7 @@ const UIControls = (() => {
     for (let n = 1; n <= 9; n++) {
       const rem = Game.getRemaining(n);
       const remEl = document.getElementById(`rem-${n}`);
+      if (!remEl || !remEl.parentElement) continue;
       const keyEl = remEl.parentElement;
       remEl.textContent = rem;
       const isCompleted = rem === 0;
@@ -346,13 +408,7 @@ const UIControls = (() => {
 
   /* ---- lightweight timer-only update (avoids full DOM traversal on 1s tick) ---- */
   function updateTimer(state) {
-    if (!state) return;
-    const timerEl = document.getElementById('info-timer');
-    if (timerEl) {
-      const timeStr = Game.formatTime(state.timer);
-      timerEl.textContent = state.isPaused ? `⏸ ${timeStr}` : timeStr;
-      timerEl.classList.toggle('timer-paused', !!state.isPaused);
-    }
+    _renderTimer(state);
   }
 
   return { init, update, updateTimer };

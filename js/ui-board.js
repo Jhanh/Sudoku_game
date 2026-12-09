@@ -6,9 +6,19 @@ const UIBoard = (() => {
   const pauseEl = () => document.getElementById('pause-overlay');
   let cells = [];
   let lastConflictId = 0;
+  let introTimer = null;
+
+  function _clearIntroTimer() {
+    if (introTimer) {
+      clearTimeout(introTimer);
+      introTimer = null;
+    }
+  }
 
   function init() {
+    _clearIntroTimer();
     const board = boardEl();
+    if (!board) return;
     board.innerHTML = '';
     cells = [];
     lastConflictId = 0;
@@ -42,7 +52,11 @@ const UIBoard = (() => {
         }
         cell.appendChild(notesDiv);
 
-        cell.addEventListener('click', () => Game.selectCell(r, c));
+        cell.addEventListener('click', () => {
+          const st = Game.getState();
+          if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+          Game.selectCell(r, c);
+        });
         board.appendChild(cell);
         cells.push({ el: cell, valSpan, notesDiv, noteSpansArr });
       }
@@ -50,8 +64,9 @@ const UIBoard = (() => {
   }
 
   function render(state) {
-    if (!state) return;
-    const { current, solution, given, notes, selectedCell, isPaused, hintedCell } = state;
+    if (!state || cells.length !== 81) return;
+    const { current, solution, given, notes, selectedCell, hintedCell } = state;
+    const isPaused = !!(state.isPaused && !state.isFinished);
 
     // Cache settings once per render call instead of inside the 81-cell loop
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
@@ -175,13 +190,16 @@ const UIBoard = (() => {
       lastConflictId = 0;
     }
 
-    // Pause overlay
+    // Pause overlay (never remain shown once the match has finished)
     const po = pauseEl();
-    if (isPaused) po.classList.remove('hidden');
-    else po.classList.add('hidden');
+    if (po) {
+      if (isPaused && !state.isFinished) po.classList.remove('hidden');
+      else po.classList.add('hidden');
+    }
   }
 
   function destroy() {
+    _clearIntroTimer();
     const board = boardEl();
     if (board) board.innerHTML = '';
     cells = [];
@@ -189,6 +207,7 @@ const UIBoard = (() => {
 
   /* ---- intro wave animation (circular ripple on digits only) ---- */
   function playIntroAnimation(state, onComplete) {
+    _clearIntroTimer();
     if (!state || !state.given) {
       if (typeof onComplete === 'function') onComplete();
       return;
@@ -214,7 +233,8 @@ const UIBoard = (() => {
       }
     }
 
-    setTimeout(() => {
+    introTimer = setTimeout(() => {
+      introTimer = null;
       animatedElements.forEach(valSpan => {
         valSpan.classList.remove('reveal-anim');
         valSpan.style.animationDelay = '';

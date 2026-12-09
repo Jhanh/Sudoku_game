@@ -240,11 +240,11 @@
               <div class="daily-month-header">
                 <span id="daily-year-label" class="daily-year-label">2026</span>
                 <div class="daily-month-selector">
-                  <button id="btn-daily-prev-month" class="daily-nav-arrow" title="Tháng trước" aria-label="Tháng trước">
+                  <button id="btn-daily-prev-month" class="daily-nav-arrow" data-i18n-title="daily_prev_month" title="Tháng trước" aria-label="Tháng trước">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m14 16-4-4 4-4"/></svg>
                   </button>
                   <h3 id="daily-month-title" class="daily-month-title">Tháng 11</h3>
-                  <button id="btn-daily-next-month" class="daily-nav-arrow" title="Tháng sau" aria-label="Tháng sau">
+                  <button id="btn-daily-next-month" class="daily-nav-arrow" data-i18n-title="daily_next_month" title="Tháng sau" aria-label="Tháng sau">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg>
                   </button>
                 </div>
@@ -522,7 +522,7 @@
   <!-- ===================== GAMEPLAY SCREEN ===================== -->
   <div id="screen-game" class="screen">
     <div class="game-header">
-      <button id="btn-back" class="btn-icon" title="Về Sảnh chính">
+      <button id="btn-back" class="btn-icon" data-i18n-title="btn_back_lobby" title="Về sảnh chính" aria-label="Về sảnh chính">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6"/><path d="M3 12h14"/><path d="M21 19V5"/></svg>
       </button>
       <div class="game-info-bar">
@@ -568,7 +568,7 @@
             </span>
             <span id="hint-explanation-text" class="hint-banner-text"></span>
           </div>
-          <button id="btn-close-hint-banner" class="btn-hint-close" title="Đóng">✕</button>
+          <button id="btn-close-hint-banner" class="btn-hint-close" data-i18n-title="btn_close" title="Đóng" aria-label="Đóng">✕</button>
         </div>
         <div id="sudoku-board" class="sudoku-board"></div>
         <div id="pause-overlay" class="pause-overlay hidden">

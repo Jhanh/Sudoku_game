@@ -119,25 +119,25 @@ flowchart TD
     START_DAILY["Thử thách hàng ngày<br/>generateFromSeed(dateStr)<br/>- Băm chuỗi YYYY-MM-DD -> độ khó (30% Dễ, 50% TB, 20% Khó)<br/>- Khởi tạo bộ sinh số Mulberry32 PRNG cố định"]
     class START_CLASSIC,START_DAILY start;
 
-    GEN_FULL["1. Sinh bàn cờ nghiệm chuẩn 81 ô (Full Solution)<br/>- Đệ quy quay lui (Backtracking) kết hợp xáo trộn dãy 1..9"]
+    GEN_FULL["1. Sinh bàn cờ nghiệm chuẩn 81 ô (Full Solution)<br/>- Điền 3 khối đường chéo chính & quay lui bitmask trong _generateWithRng()"]
 
     GEN_TARGET["2. Xác định ngưỡng ô đề cho trước:<br/>- Dễ: 38 - 45 ô cho trước<br/>- Trung bình: 30 - 35 ô cho trước<br/>- Khó: 24 - 28 ô cho trước"]
 
-    GEN_DIG["3. Đục lỗ từng vị trí theo thứ tự xáo trộn:<br/>- Tạm đặt puzzle[pos] = 0<br/>- Kiểm tra countSolutions(puzzle, 2) bằng bitmask Uint16Array"]
+    GEN_DIG["3. Đục lỗ từng vị trí theo thứ tự xáo trộn:<br/>- Tạm đặt puzzle[pos] = 0<br/>- Kiểm tra _isRemovalUnique() & MRV countSolutions(puzzle, 2) bitmask"]
 
     GEN_UNIQUE{"Đảm bảo duy nhất 1 nghiệm?"}
     GEN_REVERT["Khôi phục số vừa gỡ<br/>(tránh phát sinh đa nghiệm)"]
-    GEN_GRADE["4. Chấm độ khó bằng bộ giải tư duy con người solveLogical(puzzle):<br/>- Cấp 1 (Dễ): giải trọn 100% bằng Naked & Hidden Singles<br/>- Cấp 2 (TB): cần Pointing Pairs / Box-Line hoặc Naked Pairs<br/>- Cấp 3 (Khó): đòi hỏi phân tích tập con nâng cao"]
+    GEN_GRADE["4. Chấm độ khó bằng bộ giải tư duy con người solveLogical(puzzle):<br/>- Cấp 1 (Dễ): giải trọn 100% bằng Naked & Hidden Singles<br/>- Cấp 2 (TB): Pointing Pairs (2.1a), Box-Line Reduction / Claiming (2.1b), Naked Pairs<br/>- Cấp 3 (Khó): bắt buộc highestLevel >= 3 (đục tiếp xuống 24 nếu cần)"]
 
     GEN_MATCH{"Đạt chuẩn độ khó mục tiêu?"}
-    GEN_DONE["Hoàn tất dưới 50ms:<br/>Trả về { puzzle, solution, difficulty }"]
+    GEN_DONE["Hoàn tất (trung bình < 15ms):<br/>Trả về { puzzle, solution, difficulty }"]
 
     START_CLASSIC --> GEN_FULL
     START_DAILY --> GEN_FULL
     GEN_FULL --> GEN_TARGET --> GEN_DIG --> GEN_UNIQUE
     GEN_UNIQUE -->|"Từ 2 nghiệm trở lên"| GEN_REVERT --> GEN_DIG
     GEN_UNIQUE -->|"Đúng 1 nghiệm duy nhất"| GEN_GRADE --> GEN_MATCH
-    GEN_MATCH -->|"Chưa khớp (thử lại tối đa 30 vòng)"| GEN_FULL
+    GEN_MATCH -->|"Chưa khớp (tối đa 24 vòng Dễ/TB, 28 vòng Khó;<br/>giữ bestCandidate theo highestLevel)"| GEN_FULL
     GEN_MATCH -->|"Khớp tiêu chuẩn"| GEN_DONE
 
     class GEN_FULL,GEN_TARGET,GEN_DIG,GEN_REVERT,GEN_GRADE process;

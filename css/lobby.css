@@ -25,17 +25,6 @@
   display: block;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ===== Desktop Bottom Navigation Dock - Warm Frosted Glass ===== */
 .navbar {
   position: fixed;

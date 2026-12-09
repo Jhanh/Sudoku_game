@@ -98,7 +98,7 @@ flowchart TD
     subgraph MODE_FAST ["⚡ 2. Chế độ Tia chớp (Phím F - khóa số điền liên tiếp)"]
         direction TB
         FAST_ON["Bật Tia chớp & chọn chữ số muốn khóa (fastFillDigit)"]
-        FAST_CLICK["Nhấp liên tục vào các ô trống để điền (hoặc ghi chú)"]
+        FAST_CLICK["Nhấp liên tục vào các ô trống để điền (hoặc ghi chú)<br/>Phím mũi tên chỉ di chuyển ô chọn, không tự điền"]
         FAST_DONE["Khi đủ 9/9 ô của chữ số đó:<br/>Tự động nhả khóa số & chờ chọn số tiếp theo"]
         FAST_ON --> FAST_CLICK --> FAST_DONE
     end
@@ -117,7 +117,7 @@ flowchart TD
     subgraph GUARD_RULES ["🛡️ 4. Quy tắc bảo vệ ô đúng & chống khai thác điểm"]
         direction TB
         RULE_ERASE["Xóa (Backspace): chỉ xóa số điền sai hoặc ghi chú nháp;<br/>bảo vệ tuyệt đối ô đề bài và ô đã giải đúng"]
-        RULE_UNDO["Hoàn tác (Ctrl + Z): lùi nước đúng sẽ trừ lại điểm combo;<br/>lùi nước sai chỉ xóa số trên ô, giữ nguyên số lỗi đã mắc"]
+        RULE_UNDO["Hoàn tác (Ctrl + Z): lùi nước đúng trừ lại điểm combo;<br/>lùi nước sai giữ nguyên số lỗi; bỏ qua ô đề bài / ô đã gợi ý"]
     end
     class GUARD_RULES,RULE_ERASE,RULE_UNDO guard;
 
@@ -143,7 +143,7 @@ flowchart TD
     M0["🟢 Khởi đầu: 0/3 lỗi<br/>- Đủ điều kiện nhận thưởng Thắng hoàn hảo (+100 / +200 / +300đ)"]
     M1["🟡 Lỗi thứ 1: 1/3 lỗi<br/>- Trừ điểm trực tiếp: Dễ -5đ, TB -7đ, Khó -10đ (sàn 0)<br/>- Đặt lại chuỗi đúng (correctStreak = 0)"]
     M2["🟠 Lỗi thứ 2: 2/3 lỗi<br/>- Huy hiệu lỗi chuyển màu cam cảnh báo (.mistake-warning)<br/>- Trừ điểm lượt sai & đặt lại chuỗi đúng"]
-    M3["🔴 Chạm ngưỡng: 3/3 lỗi<br/>- Tự động dừng đồng hồ (stopTimer) & bật isPaused = true<br/>- Khóa phím Space, Escape và nhấp nền tối"]
+    M3["🔴 Chạm ngưỡng: 3/3 lỗi<br/>- Dừng đồng hồ, bật isPaused = true & khóa mọi thao tác chơi<br/>- Tải lại trang (F5) giữ tạm dừng & mở lại #modal-revive<br/>- Khóa phím Space, Escape và nhấp nền tối"]
 
     MODAL_REVIVE["💔 Hộp thoại Hồi sinh (#modal-revive)<br/>- Điểm trận hiện có: score<br/>- Chi phí hồi sinh lần k: k × BaseCost (50 / 100 / 150đ)<br/>- Điểm còn lại sau bù: score - cost"]
 

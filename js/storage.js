@@ -30,6 +30,28 @@ const Storage = (() => {
   }
 
   /* ---------- helpers ---------- */
+  const VALID_DIFFS = ['easy', 'medium', 'hard'];
+  const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function _isPlainObject(val) {
+    return val !== null && typeof val === 'object' && !Array.isArray(val);
+  }
+
+  function _nonNegInt(val) {
+    const num = Number(val);
+    return (Number.isFinite(num) && num > 0) ? Math.floor(num) : 0;
+  }
+
+  function _isValidGameState(g) {
+    if (!_isPlainObject(g)) return false;
+    if (!Array.isArray(g.puzzle) || g.puzzle.length !== 81) return false;
+    if (!Array.isArray(g.current) || g.current.length !== 81) return false;
+    if (!Array.isArray(g.solution) || g.solution.length !== 81) return false;
+    const validCell = v => Number.isInteger(v) && v >= 0 && v <= 9;
+    const validSol = v => Number.isInteger(v) && v >= 1 && v <= 9;
+    return g.puzzle.every(validCell) && g.current.every(validCell) && g.solution.every(validSol);
+  }
+
   function _get(key) {
     try {
       if (isLocalStorageAvailable) {
@@ -75,7 +97,7 @@ const Storage = (() => {
   function hasActiveGame() {
     try {
       const g = loadGame();
-      return g !== null && !g.isFinished;
+      return _isPlainObject(g) && !g.isFinished;
     } catch (e) {
       return false;
     }
@@ -94,8 +116,23 @@ const Storage = (() => {
     zodiacAuto: false
   };
 
+  function _sanitizeProfile(raw) {
+    const src = _isPlainObject(raw) ? raw : {};
+    return {
+      name: typeof src.name === 'string' && src.name.trim()
+        ? src.name.trim().slice(0, 30)
+        : DEFAULT_PROFILE.name,
+      totalPlayTime: _nonNegInt(src.totalPlayTime),
+      zodiac: typeof src.zodiac === 'string' && VALID_ZODIACS.includes(src.zodiac)
+        ? src.zodiac
+        : 'default',
+      zodiacAuto: Boolean(src.zodiacAuto)
+    };
+  }
+
   function getProfile() {
-    return { ...DEFAULT_PROFILE, ...(_get(KEYS.PROFILE) || {}) };
+    const raw = _get(KEYS.PROFILE);
+    return { ...DEFAULT_PROFILE, ...(_isPlainObject(raw) ? raw : {}) };
   }
   function saveProfile(p) { _set(KEYS.PROFILE, p); }
 
@@ -137,20 +174,35 @@ const Storage = (() => {
     };
   }
 
-  function getStats() {
-    const s = _get(KEYS.STATS);
-    const def = { easy: _defaultDiff(), medium: _defaultDiff(), hard: _defaultDiff() };
-    if (!s) return def;
-    ['easy', 'medium', 'hard'].forEach(diff => {
-      s[diff] = { ..._defaultDiff(), ...(s[diff] || {}) };
+  function _sanitizeStats(raw) {
+    const src = _isPlainObject(raw) ? raw : {};
+    const out = {};
+    VALID_DIFFS.forEach(diff => {
+      const def = _defaultDiff();
+      const dSrc = _isPlainObject(src[diff]) ? src[diff] : {};
+      Object.keys(def).forEach(k => {
+        def[k] = _nonNegInt(dSrc[k]);
+      });
+      out[diff] = def;
     });
-    return s;
+    return out;
   }
 
-  function saveStats(s) { _set(KEYS.STATS, s); }
+  function getStats() {
+    const s = _get(KEYS.STATS);
+    if (!_isPlainObject(s)) {
+      return { easy: _defaultDiff(), medium: _defaultDiff(), hard: _defaultDiff() };
+    }
+    return _sanitizeStats(s);
+  }
+
+  function saveStats(s) { _set(KEYS.STATS, _sanitizeStats(s)); }
 
   function recordGameResult(difficulty, won, time, mistakes, score = 0) {
     try {
+      if (!VALID_DIFFS.includes(difficulty)) return;
+      const safeTime = _nonNegInt(time);
+      const safeScore = _nonNegInt(score);
       const stats = getStats();
       const s = stats[difficulty] || _defaultDiff();
       s.played++;
@@ -159,10 +211,10 @@ const Storage = (() => {
         if (mistakes === 0) s.perfectWins++;
         s.currentStreak++;
         if (s.currentStreak > s.bestStreak) s.bestStreak = s.currentStreak;
-        if (s.bestTime === 0 || time < s.bestTime) s.bestTime = time;
-        s.totalWinTime += time;
-        if (!s.bestScore || score > s.bestScore) s.bestScore = score;
-        s.totalScore = (s.totalScore || 0) + (score > 0 ? score : 0);
+        if (s.bestTime === 0 || safeTime < s.bestTime) s.bestTime = safeTime;
+        s.totalWinTime += safeTime;
+        if (!s.bestScore || safeScore > s.bestScore) s.bestScore = safeScore;
+        s.totalScore = (s.totalScore || 0) + safeScore;
       } else {
         s.currentStreak = 0;
       }
@@ -171,7 +223,7 @@ const Storage = (() => {
 
       // Update total play time in profile
       const p = getProfile();
-      p.totalPlayTime = (p.totalPlayTime || 0) + time;
+      p.totalPlayTime = _nonNegInt(p.totalPlayTime) + safeTime;
       saveProfile(p);
     } catch (e) {
       console.warn('Could not record game result:', e);
@@ -185,12 +237,14 @@ const Storage = (() => {
   }
 
   function deductPermanentScore(points) {
-    if (points <= 0) return true;
+    const amount = Number(points);
+    if (!Number.isFinite(amount) || amount < 0) return false;
+    if (amount === 0) return true;
     const stats = getStats();
-    const total = getTotalPermanentScore();
-    if (total < points) return false;
+    const total = (stats.easy.totalScore || 0) + (stats.medium.totalScore || 0) + (stats.hard.totalScore || 0);
+    if (total < amount) return false;
 
-    let left = points;
+    let left = amount;
     const diffs = ['hard', 'medium', 'easy'];
     for (const d of diffs) {
       if (stats[d] && stats[d].totalScore > 0) {
@@ -248,11 +302,17 @@ const Storage = (() => {
 
   function getSettings() {
     const s = _get(KEYS.SETTINGS);
-    return { ...DEFAULT_SETTINGS, ...(s || {}) };
+    return { ...DEFAULT_SETTINGS, ...(_isPlainObject(s) ? s : {}) };
   }
 
   function saveSettings(s) {
-    _set(KEYS.SETTINGS, { ...DEFAULT_SETTINGS, ...(s || {}) });
+    const src = _isPlainObject(s) ? s : {};
+    _set(KEYS.SETTINGS, {
+      autoClearNotes: src.autoClearNotes !== false,
+      highlightSame: src.highlightSame !== false,
+      highlightMistakes: src.highlightMistakes !== false,
+      fastFillDefault: src.fastFillDefault === true
+    });
   }
 
   function updateSetting(key, val) {
@@ -263,16 +323,12 @@ const Storage = (() => {
 
   /* ---------- Reset All Data ---------- */
   /* ---------- Daily Puzzle Persistent Layer (Lifetime Storage) ---------- */
-  function getDailyResult(dateStr) {
-    const daily = _get(KEYS.DAILY) || {};
-    return daily[dateStr] || null;
+  function _getDailyMap() {
+    const raw = _get(KEYS.DAILY);
+    return _isPlainObject(raw) ? raw : {};
   }
 
-  function saveDailyResult(dateStr, result) {
-    if (!dateStr || !result || typeof result !== 'object') return null;
-    const daily = _get(KEYS.DAILY) || {};
-    const existing = daily[dateStr] || null;
-
+  function _mergeDailyEntry(existing, dateStr, result) {
     const existingStatus = existing ? (existing.result || existing.status) : null;
     const incomingStatus = result.result || result.status || null;
 
@@ -282,15 +338,17 @@ const Storage = (() => {
     }
 
     if (existingStatus === 'win' && incomingStatus === 'win') {
-      const bestScore = Math.max(existing.score || 0, result.score || 0);
-      const bestTime = (existing.time > 0 && result.time > 0)
-        ? Math.min(existing.time, result.time)
-        : (result.time || existing.time || 0);
+      const bestScore = Math.max(_nonNegInt(existing.score), _nonNegInt(result.score));
+      const exTime = _nonNegInt(existing.time);
+      const inTime = _nonNegInt(result.time);
+      const bestTime = (exTime > 0 && inTime > 0)
+        ? Math.min(exTime, inTime)
+        : (inTime || exTime || 0);
       const bestMistakes = (typeof existing.mistakes === 'number' && typeof result.mistakes === 'number')
-        ? Math.min(existing.mistakes, result.mistakes)
-        : (result.mistakes ?? existing.mistakes ?? 0);
+        ? Math.min(_nonNegInt(existing.mistakes), _nonNegInt(result.mistakes))
+        : _nonNegInt(result.mistakes ?? existing.mistakes ?? 0);
 
-      daily[dateStr] = {
+      return {
         ...existing,
         ...result,
         result: 'win',
@@ -301,25 +359,62 @@ const Storage = (() => {
         dateStr,
         savedAt: Date.now()
       };
-      _set(KEYS.DAILY, daily);
-      return daily[dateStr];
     }
 
     const finalStatus = incomingStatus || existingStatus || 'lose';
-    daily[dateStr] = {
+    return {
       ...(existing || {}),
       ...result,
       result: finalStatus,
       status: finalStatus,
+      score: _nonNegInt(result.score ?? existing?.score ?? 0),
+      time: _nonNegInt(result.time ?? existing?.time ?? 0),
+      mistakes: _nonNegInt(result.mistakes ?? existing?.mistakes ?? 0),
       dateStr,
       savedAt: Date.now()
     };
+  }
+
+  function getDailyResult(dateStr) {
+    if (typeof dateStr !== 'string' || FORBIDDEN_KEYS.has(dateStr)) return null;
+    const daily = _getDailyMap();
+    return Object.prototype.hasOwnProperty.call(daily, dateStr) ? daily[dateStr] : null;
+  }
+
+  function saveDailyResult(dateStr, result) {
+    if (typeof dateStr !== 'string' || !dateStr || FORBIDDEN_KEYS.has(dateStr) || !_isPlainObject(result)) {
+      return null;
+    }
+    const daily = _getDailyMap();
+    const existing = Object.prototype.hasOwnProperty.call(daily, dateStr) ? daily[dateStr] : null;
+    const merged = _mergeDailyEntry(existing, dateStr, result);
+    if (merged === existing) return existing;
+    daily[dateStr] = merged;
     _set(KEYS.DAILY, daily);
     return daily[dateStr];
   }
 
+  function _mergeImportedDaily(incoming) {
+    if (!_isPlainObject(incoming)) return;
+    const daily = _getDailyMap();
+    Object.keys(incoming).forEach(dateKey => {
+      if (!DATE_KEY_RE.test(dateKey) || FORBIDDEN_KEYS.has(dateKey)) return;
+      const entry = incoming[dateKey];
+      if (!_isPlainObject(entry)) return;
+      const st = entry.result || entry.status;
+      if (st !== 'win' && st !== 'lose') return;
+      const existing = Object.prototype.hasOwnProperty.call(daily, dateKey) ? daily[dateKey] : null;
+      daily[dateKey] = _mergeDailyEntry(existing, dateKey, {
+        ...entry,
+        result: st,
+        status: st
+      });
+    });
+    _set(KEYS.DAILY, daily);
+  }
+
   function getAllDailyResults() {
-    return _get(KEYS.DAILY) || {};
+    return _getDailyMap();
   }
 
   /**
@@ -329,17 +424,17 @@ const Storage = (() => {
    * @param {number} month - 1..12
    */
   function getDailyMonthSummary(year, month) {
-    const daily = _get(KEYS.DAILY) || {};
+    const daily = _getDailyMap();
     const y = Number(year);
     const m = Number(month);
     const daysInMonth = new Date(y, m, 0).getDate();
-    const prefix = `${y}-${String(m).padStart(2, '0')}`;
+    const prefix = `${y}-${String(m).padStart(2, '0')}-`;
     const results = {};
     let wonCount = 0;
     let playedCount = 0;
 
     Object.keys(daily).forEach(d => {
-      if (d.startsWith(prefix)) {
+      if (DATE_KEY_RE.test(d) && d.startsWith(prefix)) {
         const item = daily[d];
         if (item && typeof item === 'object') {
           results[d] = item;
@@ -417,11 +512,20 @@ const Storage = (() => {
     const ariesStreak = Math.max(0, Math.floor(Number(rawAries.streak) || 0));
 
     const seasonState = {};
-    if (raw.seasonState && typeof raw.seasonState === 'object' && !Array.isArray(raw.seasonState)) {
+    if (_isPlainObject(raw.seasonState)) {
       Object.keys(raw.seasonState).forEach(k => {
+        if (FORBIDDEN_KEYS.has(k)) return;
         const entry = raw.seasonState[k];
-        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-          seasonState[k] = { ...entry };
+        if (_isPlainObject(entry)) {
+          const cleanEntry = {};
+          Object.keys(entry).forEach(fk => {
+            if (FORBIDDEN_KEYS.has(fk)) return;
+            const v = entry[fk];
+            if (typeof v === 'number' || typeof v === 'string') {
+              cleanEntry[fk] = _nonNegInt(v);
+            }
+          });
+          seasonState[k] = cleanEntry;
         }
       });
     }
@@ -574,99 +678,77 @@ const Storage = (() => {
         throw new Error('Cấu trúc tệp sao lưu không hợp lệ');
       }
 
-      // Handle raw localStorage dump if applicable
+      // Handle raw localStorage dump if applicable (parse all fields BEFORE writing)
       if (payload.sudoku_stats || payload.sudoku_profile || payload.sudoku_zodiac_easter) {
-        if (payload.sudoku_profile) {
-          const rawP = typeof payload.sudoku_profile === 'string' ? JSON.parse(payload.sudoku_profile) : payload.sudoku_profile;
-          if (rawP && typeof rawP === 'object') {
-            saveProfile({
-              ...DEFAULT_PROFILE,
-              ...rawP,
-              zodiac: typeof rawP.zodiac === 'string' && VALID_ZODIACS.includes(rawP.zodiac)
-                ? rawP.zodiac
-                : 'default',
-              zodiacAuto: Boolean(rawP.zodiacAuto)
-            });
-          }
+        const _parseMaybe = (val) => (typeof val === 'string' ? JSON.parse(val) : val);
+        const parsedDump = {};
+        if (payload.sudoku_profile !== undefined) parsedDump.profile = _parseMaybe(payload.sudoku_profile);
+        if (payload.sudoku_stats !== undefined) parsedDump.stats = _parseMaybe(payload.sudoku_stats);
+        if (payload.sudoku_gameplay_settings !== undefined) parsedDump.settings = _parseMaybe(payload.sudoku_gameplay_settings);
+        if (payload.sudoku_current_game !== undefined) parsedDump.game = _parseMaybe(payload.sudoku_current_game);
+        if (payload.sudoku_daily !== undefined) parsedDump.daily = _parseMaybe(payload.sudoku_daily);
+        if (payload.sudoku_zodiac_easter !== undefined) parsedDump.zodiacEaster = _parseMaybe(payload.sudoku_zodiac_easter);
+
+        if (_isPlainObject(parsedDump.profile)) {
+          saveProfile(_sanitizeProfile(parsedDump.profile));
         }
-        if (payload.sudoku_stats) {
-          const s = typeof payload.sudoku_stats === 'string' ? JSON.parse(payload.sudoku_stats) : payload.sudoku_stats;
-          saveStats(s);
+        if (_isPlainObject(parsedDump.stats)) {
+          saveStats(_sanitizeStats(parsedDump.stats));
         }
-        if (payload.sudoku_gameplay_settings) {
-          const gs = typeof payload.sudoku_gameplay_settings === 'string' ? JSON.parse(payload.sudoku_gameplay_settings) : payload.sudoku_gameplay_settings;
-          saveSettings(gs);
+        if (_isPlainObject(parsedDump.settings)) {
+          saveSettings(parsedDump.settings);
         }
-        if (payload.sudoku_current_game) {
-          const cg = typeof payload.sudoku_current_game === 'string' ? JSON.parse(payload.sudoku_current_game) : payload.sudoku_current_game;
-          saveGame(cg);
+        if (_isValidGameState(parsedDump.game)) {
+          saveGame(parsedDump.game);
+        } else if (parsedDump.game === null) {
+          clearGame();
         }
         if (payload.sudoku_sound_enabled !== undefined) {
           setSoundEnabled(payload.sudoku_sound_enabled === true || payload.sudoku_sound_enabled === 'true');
         }
-        if (payload.sudoku_language) {
-          setLanguage(payload.sudoku_language);
+        if (typeof payload.sudoku_language === 'string') {
+          const langVal = payload.sudoku_language.replace(/^"|"$/g, '');
+          setLanguage(langVal);
         }
-        if (payload.sudoku_theme) {
-          setTheme(payload.sudoku_theme);
+        if (typeof payload.sudoku_theme === 'string') {
+          const themeVal = payload.sudoku_theme.replace(/^"|"$/g, '');
+          setTheme(themeVal);
         }
-        if (payload.sudoku_daily) {
-          const d = typeof payload.sudoku_daily === 'string' ? JSON.parse(payload.sudoku_daily) : payload.sudoku_daily;
-          _set(KEYS.DAILY, d);
+        if (_isPlainObject(parsedDump.daily)) {
+          _mergeImportedDaily(parsedDump.daily);
         }
-        if (payload.sudoku_zodiac_easter) {
-          const ze = typeof payload.sudoku_zodiac_easter === 'string'
-            ? JSON.parse(payload.sudoku_zodiac_easter)
-            : payload.sudoku_zodiac_easter;
-          saveZodiacEaster(ze);
+        if (_isPlainObject(parsedDump.zodiacEaster)) {
+          saveZodiacEaster(parsedDump.zodiacEaster);
         }
         return { success: true };
       }
 
-      // Check standard keys
-      const hasAnyValidKey = payload.stats || payload.profile || payload.game !== undefined || payload.settings || payload.daily || payload.zodiacEaster;
+      // Check standard keys (require at least one structurally valid section)
+      const hasValidGame = payload.game === null || _isValidGameState(payload.game);
+      const hasAnyValidKey =
+        _isPlainObject(payload.stats) ||
+        _isPlainObject(payload.profile) ||
+        hasValidGame ||
+        _isPlainObject(payload.settings) ||
+        _isPlainObject(payload.daily) ||
+        _isPlainObject(payload.zodiacEaster);
       if (!hasAnyValidKey) {
         throw new Error('Không tìm thấy dữ liệu game hợp lệ trong tệp');
       }
 
       // 1. Profile
-      if (payload.profile && typeof payload.profile === 'object') {
-        const p = {
-          name: typeof payload.profile.name === 'string' && payload.profile.name.trim()
-            ? payload.profile.name.trim().slice(0, 30)
-            : DEFAULT_PROFILE.name,
-          totalPlayTime: Math.max(0, Number(payload.profile.totalPlayTime) || 0),
-          zodiac: typeof payload.profile.zodiac === 'string' && VALID_ZODIACS.includes(payload.profile.zodiac)
-            ? payload.profile.zodiac
-            : 'default',
-          zodiacAuto: Boolean(payload.profile.zodiacAuto)
-        };
-        saveProfile(p);
+      if (_isPlainObject(payload.profile)) {
+        saveProfile(_sanitizeProfile(payload.profile));
       }
 
       // 2. Stats
-      if (payload.stats && typeof payload.stats === 'object') {
-        const stats = {
-          easy: { ..._defaultDiff(), ...(payload.stats.easy || {}) },
-          medium: { ..._defaultDiff(), ...(payload.stats.medium || {}) },
-          hard: { ..._defaultDiff(), ...(payload.stats.hard || {}) }
-        };
-        ['easy', 'medium', 'hard'].forEach(diff => {
-          Object.keys(stats[diff]).forEach(k => {
-            stats[diff][k] = Math.max(0, Number(stats[diff][k]) || 0);
-          });
-        });
-        saveStats(stats);
+      if (_isPlainObject(payload.stats)) {
+        saveStats(_sanitizeStats(payload.stats));
       }
 
       // 3. Gameplay settings
-      if (payload.settings && typeof payload.settings === 'object') {
-        saveSettings({
-          autoClearNotes: payload.settings.autoClearNotes !== false,
-          highlightSame: payload.settings.highlightSame !== false,
-          highlightMistakes: payload.settings.highlightMistakes !== false,
-          fastFillDefault: payload.settings.fastFillDefault === true
-        });
+      if (_isPlainObject(payload.settings)) {
+        saveSettings(payload.settings);
       }
 
       // 4. Sound
@@ -685,25 +767,19 @@ const Storage = (() => {
       }
 
       // 7. Active game state
-      if (
-        payload.game &&
-        typeof payload.game === 'object' &&
-        Array.isArray(payload.game.current) &&
-        Array.isArray(payload.game.solution)
-      ) {
+      if (_isValidGameState(payload.game)) {
         saveGame(payload.game);
       } else if (payload.game === null) {
         clearGame();
       }
 
-      // 8. Daily Challenge records (Lifetime storage)
-      if (payload.daily && typeof payload.daily === 'object') {
-        const existing = getAllDailyResults();
-        _set(KEYS.DAILY, { ...existing, ...payload.daily });
+      // 8. Daily Challenge records (Lifetime storage - preserves existing wins)
+      if (_isPlainObject(payload.daily)) {
+        _mergeImportedDaily(payload.daily);
       }
 
       // 9. Zodiac Easter Egg progress
-      if (payload.zodiacEaster && typeof payload.zodiacEaster === 'object') {
+      if (_isPlainObject(payload.zodiacEaster)) {
         saveZodiacEaster(payload.zodiacEaster);
       }
 
