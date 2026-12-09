@@ -213,6 +213,18 @@
             </div>
           </div>
 
+          <!-- Home Zodiac Whisper Hint -->
+          <div id="home-zodiac-whisper" class="home-zodiac-whisper hidden" aria-live="polite">
+            <div class="whisper-row">
+              <span id="home-whisper-icon" class="whisper-icon" aria-hidden="true"></span>
+              <span id="home-whisper-text" class="whisper-text"></span>
+              <span id="home-whisper-pill" class="whisper-pill hidden"></span>
+            </div>
+            <div id="home-whisper-track" class="whisper-progress-track hidden">
+              <div id="home-whisper-fill" class="whisper-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
           <!-- Legacy/Fallback Button (hidden, preserved for safety) -->
           <button id="btn-new-game" class="btn-primary btn-large hidden" style="display:none;" aria-hidden="true"></button>
         </div>
@@ -360,27 +372,33 @@
           <!-- Sidebar: User Info, Sound Settings, Data Management -->
           <div class="profile-sidebar">
             <div class="profile-card profile-user-card">
+              <div id="profile-constellation-bg" class="profile-constellation-bg" aria-hidden="true"></div>
               <div class="profile-header">
-                <div class="avatar-wrapper">
-                  <svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="gAvatar" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#3B82F6"/>
-                        <stop offset="100%" stop-color="#8B5CF6"/>
-                      </linearGradient>
-                    </defs>
-                    <circle cx="50" cy="50" r="48" fill="url(#gAvatar)" opacity=".12"/>
-                    <circle cx="50" cy="38" r="16" fill="url(#gAvatar)"/>
-                    <ellipse cx="50" cy="78" rx="28" ry="20" fill="url(#gAvatar)"/>
-                    <circle cx="44" cy="35" r="2.5" fill="#fff"/>
-                    <circle cx="56" cy="35" r="2.5" fill="#fff"/>
-                    <path d="M44 43 Q50 48 56 43" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
-                </div>
+                <button type="button" id="profile-avatar-btn" class="avatar-wrapper" data-i18n-title="profile_btn_zodiac" title="Chủ đề cung hoàng đạo" aria-label="Chủ đề cung hoàng đạo">
+                  <span id="profile-avatar-content" class="avatar-content">
+                    <svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="gAvatar" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#3B82F6"/>
+                          <stop offset="100%" stop-color="#8B5CF6"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="50" cy="50" r="48" fill="url(#gAvatar)" opacity=".12"/>
+                      <circle cx="50" cy="38" r="16" fill="url(#gAvatar)"/>
+                      <ellipse cx="50" cy="78" rx="28" ry="20" fill="url(#gAvatar)"/>
+                      <circle cx="44" cy="35" r="2.5" fill="#fff"/>
+                      <circle cx="56" cy="35" r="2.5" fill="#fff"/>
+                      <path d="M44 43 Q50 48 56 43" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                </button>
                 <div class="profile-info">
                   <div class="profile-name-row">
                     <h2 id="profile-name" class="profile-name" data-i18n="profile_default_name">Kỳ thủ Sudoku</h2>
                     <div class="profile-actions-tactile">
+                      <button type="button" id="btn-zodiac-picker" class="btn-tactile" data-i18n-title="profile_btn_zodiac" title="Chủ đề cung hoàng đạo" aria-label="Chủ đề cung hoàng đạo">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                      </button>
                       <button id="btn-edit-name" class="btn-tactile" data-i18n-title="profile_btn_edit_name" title="Đổi tên" aria-label="Đổi tên">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 15H7a4 4 0 0 0-4 4v2"/><path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><circle cx="10" cy="7" r="4"/></svg>
                       </button>
@@ -390,6 +408,9 @@
                     </div>
                   </div>
                   <p id="total-play-time" class="total-time">Tổng thời gian: 00:00:00</p>
+                  <div id="profile-zodiac-pill" class="profile-zodiac-pill">
+                    <span id="profile-zodiac-label" data-i18n="zodiac_default_short">Mặc định</span>
+                  </div>
                 </div>
               </div>
 
@@ -822,6 +843,17 @@
               </button>
             </div>
           </div>
+
+          <div id="settings-row-zodiac" class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title" data-i18n="settings_zodiac_title">Chủ đề cung hoàng đạo</span>
+              <span class="setting-row-desc" data-i18n="settings_zodiac_desc">Đổi màu nền 4 sảnh và thẻ Hồ sơ theo 12 cung</span>
+            </div>
+            <div class="settings-zodiac-actions">
+              <span id="settings-zodiac-current" class="settings-zodiac-chip" data-i18n="zodiac_default_short">Mặc định</span>
+              <button type="button" id="btn-settings-open-zodiac" class="btn-secondary btn-small" data-i18n="settings_zodiac_btn">Chọn cung</button>
+            </div>
+          </div>
         </div>
 
         <!-- Section: Audio -->
@@ -930,6 +962,69 @@
     </div>
   </div>
 
+  <!-- Zodiac Theme Picker Modal -->
+  <div id="modal-zodiac" class="modal-overlay hidden">
+    <div class="modal modal-box modal-zodiac">
+      <div class="modal-header">
+        <div class="modal-header-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          <h2 data-i18n="zodiac_modal_title">12 cung hoàng đạo</h2>
+          <span id="zodiac-unlocked-badge" class="zodiac-unlocked-pill" data-i18n="zodiac_unlocked_badge">Đang mở khóa tất cả</span>
+        </div>
+        <button class="btn-modal-close" data-close="modal-zodiac" data-i18n-title="btn_close" title="Đóng" aria-label="Đóng">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body zodiac-modal-body">
+        <p class="zodiac-modal-subtitle" data-i18n="zodiac_modal_subtitle">Chọn thẻ Hồ sơ và bảng màu đồng bộ cho cả 4 sảnh</p>
+
+        <div class="zodiac-controls-row">
+          <div class="zodiac-auto-box">
+            <div class="zodiac-auto-info">
+              <span class="zodiac-auto-title" data-i18n="zodiac_auto_title">Tự động theo cung tháng hiện tại</span>
+              <span class="zodiac-auto-desc" data-i18n="zodiac_auto_desc">Tự đổi bảng màu theo ngày hiện tại trên máy</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-zodiac-auto">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <button type="button" id="btn-zodiac-default" class="zodiac-default-btn">
+            <span class="zodiac-default-swatch" aria-hidden="true"></span>
+            <span data-i18n="zodiac_default_name">Mặc định (Serene Sky)</span>
+          </button>
+        </div>
+
+        <div id="zodiac-picker-grid" class="zodiac-picker-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zodiac Secret Unlock Celebration Modal -->
+  <div id="modal-zodiac-unlock" class="modal-overlay hidden">
+    <div class="modal modal-box modal-zodiac-unlock">
+      <div class="modal-body zodiac-unlock-body">
+        <span class="zodiac-unlock-kicker" data-i18n="zodiac_unlock_kicker">Bí mật chòm sao</span>
+        <div id="zodiac-unlock-preview" class="zodiac-unlock-preview">
+          <div id="zodiac-unlock-constellation" class="zodiac-unlock-constellation" aria-hidden="true"></div>
+          <div class="zodiac-unlock-preview-content">
+            <div id="zodiac-unlock-avatar" class="zodiac-unlock-avatar"></div>
+            <div class="zodiac-unlock-sign-meta">
+              <span id="zodiac-unlock-sign-name" class="zodiac-unlock-sign-name"></span>
+              <span id="zodiac-unlock-sign-dates" class="zodiac-unlock-sign-dates"></span>
+            </div>
+          </div>
+        </div>
+        <h2 id="zodiac-unlock-title" class="zodiac-unlock-title"></h2>
+        <p id="zodiac-unlock-desc" class="zodiac-unlock-desc"></p>
+        <div class="zodiac-unlock-actions">
+          <button type="button" id="btn-zodiac-unlock-later" class="btn-secondary" data-i18n="zodiac_unlock_btn_later">Để sau</button>
+          <button type="button" id="btn-zodiac-unlock-apply" class="btn-primary" data-i18n="zodiac_unlock_btn_apply">Áp dụng ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirm Dialog -->
   <div id="modal-confirm" class="modal-overlay hidden">
     <div class="modal modal-box modal-confirm">
@@ -982,6 +1077,7 @@
   <!-- ===================== SCRIPTS ===================== -->
   <script src="js/storage.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/zodiac.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/sudoku-engine.js"></script>

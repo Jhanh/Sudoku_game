@@ -12,6 +12,15 @@ const Profile = (() => {
     if (typeof Sound !== 'undefined' && Sound.updateUI) Sound.updateUI();
   }
 
+  function _getZodiacDisplayName(activeId) {
+    if (typeof Zodiac === 'undefined' || !activeId || activeId === 'default') {
+      return typeof I18n !== 'undefined' ? I18n.t('zodiac_default_short') : 'Mặc định';
+    }
+    const z = Zodiac.getById ? Zodiac.getById(activeId) : null;
+    const key = (z && z.nameKey) ? z.nameKey : ('zodiac_' + activeId);
+    return typeof I18n !== 'undefined' ? I18n.t(key) : activeId;
+  }
+
   function _renderProfile() {
     const p = Storage.getProfile();
     const defaultName = typeof I18n !== 'undefined' ? I18n.t('profile_default_name') : 'Kỳ thủ Sudoku';
@@ -21,6 +30,176 @@ const Profile = (() => {
     const timeLabel = typeof I18n !== 'undefined' ? I18n.t('profile_total_time') : 'Tổng thời gian: ';
     const totalTimeEl = document.getElementById('total-play-time');
     if (totalTimeEl) totalTimeEl.textContent = timeLabel + _formatHMS(p.totalPlayTime || 0);
+
+    // 12-Zodiac profile visuals and global theme sync
+    const activeId = (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) ? Zodiac.applyTheme() : 'default';
+
+    const constellationBgEl = document.getElementById('profile-constellation-bg');
+    if (constellationBgEl && typeof Zodiac !== 'undefined' && Zodiac.renderConstellationSVG) {
+      constellationBgEl.innerHTML = Zodiac.renderConstellationSVG(activeId);
+    }
+
+    const avatarContentEl = document.getElementById('profile-avatar-content');
+    if (avatarContentEl && typeof Zodiac !== 'undefined' && Zodiac.renderAvatarSVG) {
+      avatarContentEl.innerHTML = Zodiac.renderAvatarSVG(activeId, 32);
+    }
+
+    const zObj = (typeof Zodiac !== 'undefined' && Zodiac.getById) ? Zodiac.getById(activeId) : null;
+    const signName = _getZodiacDisplayName(activeId);
+    const pillText = (activeId !== 'default' && zObj && zObj.dates)
+      ? `${signName} • ${zObj.dates}`
+      : signName;
+
+    const pillLabelEl = document.getElementById('profile-zodiac-label');
+    if (pillLabelEl) pillLabelEl.textContent = pillText;
+
+    const settingsChipEl = document.getElementById('settings-zodiac-current');
+    if (settingsChipEl) settingsChipEl.textContent = signName;
+
+    const hasAny = (typeof Zodiac !== 'undefined' && Zodiac.hasAnyUnlocked) ? Zodiac.hasAnyUnlocked() : true;
+
+    const pickerBtn = document.getElementById('btn-zodiac-picker');
+    if (pickerBtn) pickerBtn.classList.toggle('hidden', !hasAny);
+
+    if (zodiacPillElRef()) zodiacPillElRef().classList.toggle('hidden', !hasAny);
+
+    const settingsRowZodiac = document.getElementById('settings-row-zodiac');
+    if (settingsRowZodiac) settingsRowZodiac.classList.toggle('hidden', !hasAny);
+
+    const avatarBtn = document.getElementById('profile-avatar-btn');
+    if (avatarBtn) {
+      avatarBtn.classList.toggle('zodiac-locked-avatar', !hasAny);
+      if (!hasAny) {
+        avatarBtn.setAttribute('aria-disabled', 'true');
+        avatarBtn.setAttribute('tabindex', '-1');
+        avatarBtn.removeAttribute('title');
+        avatarBtn.removeAttribute('aria-label');
+      } else {
+        avatarBtn.removeAttribute('aria-disabled');
+        avatarBtn.removeAttribute('tabindex');
+        const zodiacTitle = typeof I18n !== 'undefined' ? I18n.t('profile_btn_zodiac') : 'Chủ đề cung hoàng đạo';
+        avatarBtn.setAttribute('title', zodiacTitle);
+        avatarBtn.setAttribute('aria-label', zodiacTitle);
+      }
+    }
+  }
+
+  function zodiacPillElRef() {
+    return document.getElementById('profile-zodiac-pill');
+  }
+
+  function renderZodiacPicker() {
+    if (typeof Zodiac === 'undefined') return;
+    const isAuto = (typeof Storage !== 'undefined' && Storage.isZodiacAuto) ? Storage.isZodiacAuto() : false;
+    const activeId = Zodiac.getActiveId ? Zodiac.getActiveId() : 'default';
+
+    const autoToggle = document.getElementById('toggle-zodiac-auto');
+    if (autoToggle) autoToggle.checked = Boolean(isAuto);
+
+    const defaultBtn = document.getElementById('btn-zodiac-default');
+    if (defaultBtn) {
+      const isDefaultActive = activeId === 'default' && !isAuto;
+      defaultBtn.classList.toggle('active', isDefaultActive);
+      defaultBtn.setAttribute('aria-pressed', isDefaultActive ? 'true' : 'false');
+    }
+
+    const grid = document.getElementById('zodiac-picker-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const signs = Zodiac.getAll ? Zodiac.getAll() : [];
+    const unlockedCount = Zodiac.getUnlockedCount ? Zodiac.getUnlockedCount() : signs.length;
+    const unlockedBadgeEl = document.getElementById('zodiac-unlocked-badge');
+    if (unlockedBadgeEl) {
+      unlockedBadgeEl.textContent = typeof I18n !== 'undefined'
+        ? I18n.t('zodiac_unlocked_count', { count: unlockedCount })
+        : `Đã mở khóa ${unlockedCount}/12`;
+    }
+
+    const checkIconHtml = (typeof Icons !== 'undefined' && Icons.get)
+      ? Icons.get('check', { size: 12 })
+      : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+    const lockIconHtml = ((typeof Icons !== 'undefined' && Icons.get) ? Icons.get('lock', { size: 20 }) : '')
+      || '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+
+    const lockedName = typeof I18n !== 'undefined' ? I18n.t('zodiac_locked_name') : '???';
+    const lockedHint = typeof I18n !== 'undefined' ? I18n.t('zodiac_locked_hint') : 'Bí ẩn chưa thức tỉnh';
+
+    signs.forEach((z) => {
+      const unlocked = Zodiac.isUnlocked ? Zodiac.isUnlocked(z.id) : true;
+
+      if (!unlocked) {
+        const lockedCard = document.createElement('button');
+        lockedCard.type = 'button';
+        lockedCard.className = 'zodiac-card zodiac-card-locked';
+        lockedCard.disabled = true;
+        lockedCard.setAttribute('aria-disabled', 'true');
+        lockedCard.innerHTML = `
+          <div class="zodiac-card-banner">
+            <div class="zodiac-card-lock-badge" aria-hidden="true">${lockIconHtml}</div>
+          </div>
+          <div class="zodiac-card-body">
+            <span class="zodiac-card-name">${lockedName}</span>
+            <span class="zodiac-card-hint">${lockedHint}</span>
+          </div>
+        `;
+        grid.appendChild(lockedCard);
+        return;
+      }
+
+      const isActive = activeId === z.id;
+      const nameKey = z.nameKey || ('zodiac_' + z.id);
+      const signName = typeof I18n !== 'undefined' ? I18n.t(nameKey) : z.id;
+      const elKey = z.elementKey || ('zodiac_el_' + z.element);
+      const elementLabel = typeof I18n !== 'undefined' ? I18n.t(elKey) : (z.element || '');
+      const constellationSvg = Zodiac.renderConstellationSVG ? Zodiac.renderConstellationSVG(z.id) : '';
+      const avatarSvg = Zodiac.renderAvatarSVG ? Zodiac.renderAvatarSVG(z.id, 22) : '';
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'zodiac-card' + (isActive ? ' active' : '');
+      card.dataset.zodiacId = z.id;
+      card.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+
+      card.innerHTML = `
+        <div class="zodiac-card-banner" style="background: ${z.cardGrad || ''};">
+          <div class="zodiac-card-constellation" aria-hidden="true">${constellationSvg}</div>
+          <div class="zodiac-card-avatar" style="color: ${z.accent || '#3B82F6'};">${avatarSvg}</div>
+          ${isActive ? `<span class="zodiac-check-badge" aria-hidden="true">${checkIconHtml}</span>` : ''}
+        </div>
+        <div class="zodiac-card-body">
+          <span class="zodiac-card-name">${signName}</span>
+          <span class="zodiac-card-dates">${z.dates || ''}</span>
+          <span class="zodiac-card-element zodiac-el-${z.element || ''}">${elementLabel}</span>
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        if (typeof Storage !== 'undefined') {
+          if (Storage.setZodiacAuto) Storage.setZodiacAuto(false);
+          if (Storage.setZodiac) Storage.setZodiac(z.id);
+        }
+        if (Zodiac.applyTheme) Zodiac.applyTheme(z.id);
+        _renderProfile();
+        renderZodiacPicker();
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        if (typeof App !== 'undefined' && App.showToast) {
+          const msg = typeof I18n !== 'undefined'
+            ? I18n.t('toast_zodiac_changed', { name: signName })
+            : `Đã áp dụng chủ đề: ${signName}`;
+          App.showToast(msg);
+        }
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
+  function openZodiacModal() {
+    if (typeof Zodiac !== 'undefined' && Zodiac.hasAnyUnlocked && !Zodiac.hasAnyUnlocked()) return;
+    renderZodiacPicker();
+    const modal = document.getElementById('modal-zodiac');
+    if (modal) modal.classList.remove('hidden');
   }
 
   const RANKS = [
@@ -311,7 +490,89 @@ const Profile = (() => {
         if (e.key === 'Enter') document.getElementById('btn-save-name').click();
       });
     }
+
+    // Zodiac theme picker triggers & modal controls
+    const zodiacBtn = document.getElementById('btn-zodiac-picker');
+    if (zodiacBtn) {
+      zodiacBtn.addEventListener('click', () => {
+        if (typeof Zodiac !== 'undefined' && Zodiac.hasAnyUnlocked && !Zodiac.hasAnyUnlocked()) return;
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        openZodiacModal();
+      });
+    }
+
+    const avatarBtn = document.getElementById('profile-avatar-btn');
+    if (avatarBtn) {
+      avatarBtn.addEventListener('click', () => {
+        if (typeof Zodiac !== 'undefined' && Zodiac.hasAnyUnlocked && !Zodiac.hasAnyUnlocked()) return;
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        openZodiacModal();
+      });
+    }
+
+    const defaultZodiacBtn = document.getElementById('btn-zodiac-default');
+    if (defaultZodiacBtn) {
+      defaultZodiacBtn.addEventListener('click', () => {
+        if (typeof Storage !== 'undefined') {
+          if (Storage.setZodiacAuto) Storage.setZodiacAuto(false);
+          if (Storage.setZodiac) Storage.setZodiac('default');
+        }
+        if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+          Zodiac.applyTheme('default');
+        }
+        _renderProfile();
+        renderZodiacPicker();
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        if (typeof App !== 'undefined' && App.showToast) {
+          const defaultLabel = typeof I18n !== 'undefined'
+            ? I18n.t('zodiac_default_name')
+            : 'Mặc định (Serene Sky)';
+          const msg = typeof I18n !== 'undefined'
+            ? I18n.t('toast_zodiac_changed', { name: defaultLabel })
+            : `Đã áp dụng chủ đề: ${defaultLabel}`;
+          App.showToast(msg);
+        }
+      });
+    }
+
+    const autoZodiacToggle = document.getElementById('toggle-zodiac-auto');
+    if (autoZodiacToggle) {
+      autoZodiacToggle.addEventListener('change', () => {
+        const isChecked = autoZodiacToggle.checked;
+        if (typeof Storage !== 'undefined' && Storage.setZodiacAuto) {
+          Storage.setZodiacAuto(isChecked);
+        }
+        const monthSignId = (typeof Zodiac !== 'undefined' && Zodiac.getZodiacForDate)
+          ? Zodiac.getZodiacForDate()
+          : 'default';
+        const isPendingLocked = isChecked
+          && typeof Zodiac !== 'undefined'
+          && Zodiac.isUnlocked
+          && !Zodiac.isUnlocked(monthSignId);
+
+        const activeId = (typeof Zodiac !== 'undefined' && Zodiac.applyTheme)
+          ? Zodiac.applyTheme()
+          : 'default';
+        _renderProfile();
+        renderZodiacPicker();
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        if (typeof App !== 'undefined' && App.showToast) {
+          if (isPendingLocked) {
+            const pendingMsg = typeof I18n !== 'undefined'
+              ? I18n.t('toast_zodiac_auto_pending')
+              : 'Đã bật tự động: sẽ áp dụng khi bạn mở khóa cung tháng này';
+            App.showToast(pendingMsg);
+          } else {
+            const displayName = _getZodiacDisplayName(activeId);
+            const msg = typeof I18n !== 'undefined'
+              ? I18n.t('toast_zodiac_changed', { name: displayName })
+              : `Đã áp dụng chủ đề: ${displayName}`;
+            App.showToast(msg);
+          }
+        }
+      });
+    }
   }
 
-  return { render, bindEvents, setDifficulty };
+  return { render, bindEvents, setDifficulty, openZodiacModal, renderZodiacPicker };
 })();

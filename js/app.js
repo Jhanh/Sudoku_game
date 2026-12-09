@@ -34,6 +34,7 @@ const App = (() => {
     document.getElementById('tab-' + tab).classList.add('active');
     document.querySelector(`.nav-item[data-tab="${tab}"]`).classList.add('active');
 
+    if (tab === 'home') _renderHomeWhisper();
     if (tab === 'profile') Profile.render();
     if (tab === 'daily') _renderDailyCalendar(dailyCurrentYear, dailyCurrentMonth);
   }
@@ -178,10 +179,139 @@ const App = (() => {
     });
   }
 
-  /* ---- game over ---- */
+  /* ---- game over & zodiac easter celebration ---- */
   let lastGameOverContext = { isDaily: false, dailyDateStr: null, isWin: false };
+  let pendingZodiacUnlock = null;
+  let pendingUnlockNextAction = null;
+  let currentUnlockSign = null;
 
-  function showGameOver(reason, state, breakdown) {
+  function _formatZodiacProgress(signId, progress) {
+    if (!progress) return '';
+    if (typeof progress === 'string') return progress;
+    if (signId === 'gemini') {
+      const e = progress.easy ?? progress.e ?? (progress.breakdown && progress.breakdown.easy) ?? 0;
+      const m = progress.medium ?? progress.m ?? (progress.breakdown && progress.breakdown.medium) ?? 0;
+      const h = progress.hard ?? progress.h ?? (progress.breakdown && progress.breakdown.hard) ?? 0;
+      return typeof I18n !== 'undefined'
+        ? I18n.t('zodiac_progress_gemini', { e, m, h })
+        : `Dễ ${e}/8 • TB ${m}/8 • Khó ${h}/8`;
+    }
+    if (progress.current !== undefined && progress.target !== undefined) {
+      return `${progress.current}/${progress.target}`;
+    }
+    return String(progress);
+  }
+
+  function _populateZodiacUnlockModal(signObj) {
+    if (!signObj) return;
+    const previewEl = document.getElementById('zodiac-unlock-preview');
+    const constellationEl = document.getElementById('zodiac-unlock-constellation');
+    const avatarEl = document.getElementById('zodiac-unlock-avatar');
+    const signNameEl = document.getElementById('zodiac-unlock-sign-name');
+    const signDatesEl = document.getElementById('zodiac-unlock-sign-dates');
+    const titleEl = document.getElementById('zodiac-unlock-title');
+    const descEl = document.getElementById('zodiac-unlock-desc');
+
+    const signName = (typeof I18n !== 'undefined' && I18n.t)
+      ? I18n.t(signObj.nameKey || ('zodiac_' + signObj.id))
+      : signObj.id;
+
+    if (previewEl) {
+      previewEl.style.background = signObj.cardGrad || '';
+      previewEl.style.setProperty('--unlock-accent', signObj.accent || '#3B82F6');
+    }
+    if (constellationEl) {
+      constellationEl.innerHTML = (typeof Zodiac !== 'undefined' && Zodiac.renderConstellationSVG)
+        ? Zodiac.renderConstellationSVG(signObj.id)
+        : '';
+    }
+    if (avatarEl) {
+      avatarEl.innerHTML = (typeof Zodiac !== 'undefined' && Zodiac.renderAvatarSVG)
+        ? Zodiac.renderAvatarSVG(signObj.id, 30)
+        : '';
+      avatarEl.style.color = signObj.accent || '#3B82F6';
+    }
+    if (signNameEl) signNameEl.textContent = signName;
+    if (signDatesEl) signDatesEl.textContent = signObj.dates || '';
+    if (titleEl) {
+      titleEl.textContent = (typeof I18n !== 'undefined' && I18n.t)
+        ? I18n.t('zodiac_unlock_title', { name: signName })
+        : `Bạn đã đánh thức chòm sao ${signName}!`;
+    }
+    if (descEl) {
+      descEl.textContent = (typeof I18n !== 'undefined' && I18n.t)
+        ? I18n.t('zodiac_unlock_desc', { name: signName })
+        : `Thẻ Hồ sơ và bảng màu ${signName} đã được mở khóa cho toàn bộ 4 sảnh.`;
+    }
+  }
+
+  function showZodiacUnlockModal(signObj, onDone) {
+    let resolvedSign = signObj;
+    if (typeof resolvedSign === 'string' && typeof Zodiac !== 'undefined' && Zodiac.getById) {
+      resolvedSign = Zodiac.getById(resolvedSign);
+    }
+    if (!resolvedSign) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    currentUnlockSign = resolvedSign;
+    pendingUnlockNextAction = (typeof onDone === 'function') ? onDone : null;
+    _populateZodiacUnlockModal(resolvedSign);
+    openModal('modal-zodiac-unlock');
+    if (typeof Sound !== 'undefined' && Sound.playWin) {
+      Sound.playWin();
+    }
+  }
+
+  function _closeZodiacUnlockModal(applySign) {
+    const sign = currentUnlockSign;
+    const nextFn = pendingUnlockNextAction;
+    currentUnlockSign = null;
+    pendingUnlockNextAction = null;
+    closeModal('modal-zodiac-unlock');
+
+    if (applySign && sign) {
+      if (typeof Storage !== 'undefined') {
+        if (Storage.setZodiacAuto) Storage.setZodiacAuto(false);
+        if (Storage.setZodiac) Storage.setZodiac(sign.id);
+      }
+      if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+        Zodiac.applyTheme(sign.id);
+      }
+      if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+      if (typeof I18n !== 'undefined' && I18n.t) {
+        const signName = I18n.t(sign.nameKey || ('zodiac_' + sign.id));
+        showToast(I18n.t('toast_zodiac_changed', { name: signName }));
+      }
+    } else if (typeof Sound !== 'undefined' && Sound.playTap) {
+      Sound.playTap();
+    }
+
+    if (typeof Profile !== 'undefined' && Profile.render) Profile.render();
+    _renderHomeWhisper();
+
+    if (typeof nextFn === 'function') {
+      nextFn();
+    }
+  }
+
+  function _consumePendingUnlockThen(nextAction, navigateInBackgroundFirst = false) {
+    const sign = pendingZodiacUnlock;
+    pendingZodiacUnlock = null;
+    if (!sign) {
+      if (typeof nextAction === 'function') nextAction();
+      return;
+    }
+    if (navigateInBackgroundFirst) {
+      if (typeof nextAction === 'function') nextAction();
+      showZodiacUnlockModal(sign, null);
+    } else {
+      showZodiacUnlockModal(sign, nextAction);
+    }
+  }
+
+  function showGameOver(reason, state, breakdown, zodiacResult) {
     if (!breakdown && typeof Game !== 'undefined' && Game.getScoreBreakdown) {
       breakdown = Game.getScoreBreakdown(state);
     }
@@ -274,7 +404,89 @@ const App = (() => {
       btnLobby.textContent = t('btn_back_lobby', 'Về sảnh chính');
     }
 
+    pendingZodiacUnlock = null;
+    if (isWin && zodiacResult) {
+      if (zodiacResult.unlockedNow && zodiacResult.unlockedSign) {
+        pendingZodiacUnlock = zodiacResult.unlockedSign;
+      } else if (zodiacResult.progressed && !zodiacResult.alreadyUnlocked) {
+        const progressStr = _formatZodiacProgress(zodiacResult.signId, zodiacResult.progress);
+        const toastMsg = (typeof I18n !== 'undefined' && I18n.t)
+          ? I18n.t('toast_zodiac_progress', { progress: progressStr })
+          : `Ánh sao đang dần thức tỉnh... (${progressStr})`;
+        showToast(toastMsg, 'info', 2800);
+      }
+    }
+
     openModal('modal-gameover');
+  }
+
+  function _renderHomeWhisper() {
+    const wrapEl = document.getElementById('home-zodiac-whisper');
+    if (!wrapEl) return;
+
+    const data = (typeof Zodiac !== 'undefined' && Zodiac.getWhisperData)
+      ? Zodiac.getWhisperData()
+      : null;
+
+    if (!data || !data.visible) {
+      wrapEl.classList.add('hidden');
+      return;
+    }
+
+    const iconEl = document.getElementById('home-whisper-icon');
+    const textEl = document.getElementById('home-whisper-text');
+    const pillEl = document.getElementById('home-whisper-pill');
+    const trackEl = document.getElementById('home-whisper-track');
+    const fillEl = document.getElementById('home-whisper-fill');
+
+    wrapEl.classList.remove('hidden');
+
+    if (iconEl) {
+      iconEl.innerHTML = (typeof Icons !== 'undefined' && Icons.get)
+        ? Icons.get('sparkles', { size: 14 })
+        : '';
+    }
+    if (textEl) {
+      textEl.textContent = t(data.whisperKey);
+    }
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const accentColor = isDark ? (data.accentDark || data.accent) : (data.accent || data.accentDark);
+    if (accentColor) {
+      wrapEl.style.setProperty('--whisper-accent', accentColor);
+    } else {
+      wrapEl.style.removeProperty('--whisper-accent');
+    }
+
+    if (data.showProgress) {
+      wrapEl.classList.add('has-progress');
+      let progressText = '';
+      if (data.signId === 'gemini' && data.breakdown) {
+        const bd = data.breakdown;
+        progressText = (typeof I18n !== 'undefined' && I18n.t)
+          ? I18n.t('zodiac_progress_gemini', { e: bd.easy || 0, m: bd.medium || 0, h: bd.hard || 0 })
+          : `Dễ ${bd.easy || 0}/8 • TB ${bd.medium || 0}/8 • Khó ${bd.hard || 0}/8`;
+      } else {
+        progressText = `${data.current}/${data.target}`;
+      }
+      if (pillEl) {
+        pillEl.textContent = progressText;
+        pillEl.classList.remove('hidden');
+      }
+      if (trackEl) trackEl.classList.remove('hidden');
+      if (fillEl) {
+        const pct = Math.max(0, Math.min(100, Number(data.pct) || 0));
+        fillEl.style.width = `${pct}%`;
+      }
+    } else {
+      wrapEl.classList.remove('has-progress');
+      if (pillEl) {
+        pillEl.textContent = '';
+        pillEl.classList.add('hidden');
+      }
+      if (trackEl) trackEl.classList.add('hidden');
+      if (fillEl) fillEl.style.width = '0%';
+    }
   }
 
   /* ---- lobby home update ---- */
@@ -310,6 +522,8 @@ const App = (() => {
       if (contSection) contSection.classList.add('hidden');
       if (quickPlaySection) quickPlaySection.classList.remove('hidden');
     }
+
+    _renderHomeWhisper();
   }
 
   function _goToLobby() {
@@ -425,7 +639,7 @@ const App = (() => {
         UIBoard.render(state);
         UIControls.update(state);
       },
-      (reason, state, breakdown) => showGameOver(reason, state, breakdown),
+      (reason, state, breakdown, zodiacResult) => showGameOver(reason, state, breakdown, zodiacResult),
       (state) => showReviveModal(state)
     );
 
@@ -466,7 +680,7 @@ const App = (() => {
         UIBoard.render(state);
         UIControls.update(state);
       },
-      (reason, state, breakdown) => showGameOver(reason, state, breakdown),
+      (reason, state, breakdown, zodiacResult) => showGameOver(reason, state, breakdown, zodiacResult),
       (state) => showReviveModal(state)
     );
 
@@ -962,8 +1176,8 @@ const App = (() => {
         UIBoard.render(state);
         UIControls.update(state);
       },
-      (reason, state, breakdown) => {
-        showGameOver(reason, state, breakdown);
+      (reason, state, breakdown, zodiacResult) => {
+        showGameOver(reason, state, breakdown, zodiacResult);
       },
       (state) => showReviveModal(state)
     );
@@ -1033,8 +1247,15 @@ const App = (() => {
     // 3. Play button
     const playBtn = document.getElementById('btn-daily-play');
     if (playBtn) {
-      playBtn.addEventListener('click', () => {
+      playBtn.addEventListener('click', async () => {
         if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        if (Storage.hasActiveGame()) {
+          const title = t('home_abandon_confirm_title', 'Bỏ cuộc');
+          const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
+          const ok = await confirm(title, msg);
+          if (!ok) return;
+          if (typeof Game !== 'undefined' && Game.abandonSaved) Game.abandonSaved();
+        }
         _startDailyGame(dailySelectedDateStr || _getTodayStr());
       });
     }
@@ -1042,6 +1263,7 @@ const App = (() => {
 
   function onLanguageChange() {
     _updateHomeActions();
+    _renderHomeWhisper();
     const dailyTab = document.getElementById('tab-daily');
     if (dailyTab && (dailyTab.classList.contains('active') || dailyInitialized)) {
       _renderDailyCalendar(dailyCurrentYear, dailyCurrentMonth);
@@ -1056,6 +1278,16 @@ const App = (() => {
           UIControls.update(st);
         }
       }
+    }
+    const zodiacModal = document.getElementById('modal-zodiac');
+    if (zodiacModal && !zodiacModal.classList.contains('hidden')) {
+      if (typeof Profile !== 'undefined' && Profile.renderZodiacPicker) {
+        Profile.renderZodiacPicker();
+      }
+    }
+    const zodiacUnlockModal = document.getElementById('modal-zodiac-unlock');
+    if (zodiacUnlockModal && !zodiacUnlockModal.classList.contains('hidden') && currentUnlockSign) {
+      _populateZodiacUnlockModal(currentUnlockSign);
     }
   }
 
@@ -1108,8 +1340,21 @@ const App = (() => {
         const newTheme = btn.dataset.theme;
         Storage.setTheme(newTheme);
         document.documentElement.setAttribute('data-theme', newTheme);
+        _renderHomeWhisper();
       });
     });
+
+    // 2b. Zodiac theme picker entry from Settings modal
+    const openZodiacFromSettingsBtn = document.getElementById('btn-settings-open-zodiac');
+    if (openZodiacFromSettingsBtn) {
+      openZodiacFromSettingsBtn.addEventListener('click', () => {
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        closeModal('modal-settings');
+        if (typeof Profile !== 'undefined' && Profile.openZodiacModal) {
+          Profile.openZodiacModal();
+        }
+      });
+    }
 
     // 3. Audio toggle
     const soundToggle = document.getElementById('setting-toggle-sound');
@@ -1167,6 +1412,7 @@ const App = (() => {
         if (sameNumToggle) sameNumToggle.checked = curSettings.highlightSame !== false;
         if (mistakesToggle) mistakesToggle.checked = curSettings.highlightMistakes !== false;
         if (fastfillToggle) fastfillToggle.checked = curSettings.fastFillDefault === true;
+        if (typeof Profile !== 'undefined' && Profile.render) Profile.render();
         openModal('modal-settings');
       });
     }
@@ -1180,7 +1426,13 @@ const App = (() => {
         const ok = await confirm(title, msg);
         if (ok) {
           Storage.resetAllData();
-          Profile.render();
+          if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+            Zodiac.applyTheme();
+          }
+          if (typeof Profile !== 'undefined') {
+            if (Profile.render) Profile.render();
+            if (Profile.renderZodiacPicker) Profile.renderZodiacPicker();
+          }
           closeModal('modal-settings');
           _updateHomeActions();
           showToast(t('toast_data_reset', 'Đã xóa toàn bộ dữ liệu thành công!'));
@@ -1239,6 +1491,9 @@ const App = (() => {
                 I18n.setLanguage(newLang);
               }
               document.documentElement.setAttribute('data-theme', newTheme);
+              if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+                Zodiac.applyTheme();
+              }
 
               // 2. Segmented buttons state
               const curLangBtns = document.querySelectorAll('#control-language .seg-btn');
@@ -1260,8 +1515,9 @@ const App = (() => {
               if (fastfillToggle) fastfillToggle.checked = curSettings.fastFillDefault === true;
 
               // 5. Update Profile UI
-              if (typeof Profile !== 'undefined' && Profile.render) {
-                Profile.render();
+              if (typeof Profile !== 'undefined') {
+                if (Profile.render) Profile.render();
+                if (Profile.renderZodiacPicker) Profile.renderZodiacPicker();
               }
 
               // 6. Update Lobby Continue card
@@ -1297,6 +1553,9 @@ const App = (() => {
     if (typeof I18n !== 'undefined' && I18n.init) I18n.init();
     if (typeof Storage !== 'undefined' && Storage.getTheme) {
       document.documentElement.setAttribute('data-theme', Storage.getTheme());
+    }
+    if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+      Zodiac.applyTheme();
     }
     initSettings();
 
@@ -1395,6 +1654,7 @@ const App = (() => {
           const msg = t('home_abandon_confirm_msg', 'Ván đang chơi sẽ bị xóa. Bạn có chắc chắn muốn bỏ cuộc?');
           const ok = await confirm(title, msg);
           if (!ok) return;
+          if (typeof Game !== 'undefined' && Game.abandonSaved) Game.abandonSaved();
         }
         _startGame(card.dataset.difficulty);
       });
@@ -1471,13 +1731,17 @@ const App = (() => {
         closeModal('modal-gameover');
         if (lastGameOverContext.isDaily) {
           if (lastGameOverContext.isWin) {
-            Game.destroy();
-            _goToDailyTabForDate(lastGameOverContext.dailyDateStr);
+            _consumePendingUnlockThen(() => {
+              Game.destroy();
+              _goToDailyTabForDate(lastGameOverContext.dailyDateStr);
+            }, true);
           } else {
             _startDailyGame(lastGameOverContext.dailyDateStr);
           }
         } else {
-          openModal('modal-difficulty');
+          _consumePendingUnlockThen(() => {
+            openModal('modal-difficulty');
+          }, false);
         }
       });
     }
@@ -1486,12 +1750,29 @@ const App = (() => {
     if (btnGoLobby) {
       btnGoLobby.addEventListener('click', () => {
         closeModal('modal-gameover');
-        Game.destroy();
-        if (lastGameOverContext.isDaily) {
-          _goToDailyTabForDate(lastGameOverContext.dailyDateStr);
-        } else {
-          _goToLobby();
-        }
+        _consumePendingUnlockThen(() => {
+          Game.destroy();
+          if (lastGameOverContext.isDaily) {
+            _goToDailyTabForDate(lastGameOverContext.dailyDateStr);
+          } else {
+            _goToLobby();
+          }
+        }, true);
+      });
+    }
+
+    // Zodiac Secret Unlock Celebration Modal buttons
+    const btnZodiacUnlockApply = document.getElementById('btn-zodiac-unlock-apply');
+    if (btnZodiacUnlockApply) {
+      btnZodiacUnlockApply.addEventListener('click', () => {
+        _closeZodiacUnlockModal(true);
+      });
+    }
+
+    const btnZodiacUnlockLater = document.getElementById('btn-zodiac-unlock-later');
+    if (btnZodiacUnlockLater) {
+      btnZodiacUnlockLater.addEventListener('click', () => {
+        _closeZodiacUnlockModal(false);
       });
     }
 
@@ -1530,6 +1811,10 @@ const App = (() => {
           _closeConfirmModal(false);
           return;
         }
+        if (overlay.id === 'modal-zodiac-unlock') {
+          _closeZodiacUnlockModal(false);
+          return;
+        }
         overlay.classList.add('hidden');
       });
     });
@@ -1555,6 +1840,12 @@ const App = (() => {
         if (confirmModal && !confirmModal.classList.contains('hidden')) {
           e.preventDefault();
           _closeConfirmModal(false);
+          return;
+        }
+        const zodiacUnlockModal = document.getElementById('modal-zodiac-unlock');
+        if (zodiacUnlockModal && !zodiacUnlockModal.classList.contains('hidden')) {
+          e.preventDefault();
+          _closeZodiacUnlockModal(false);
           return;
         }
         const openDismissable = document.querySelector('.modal-overlay:not(.hidden)');
@@ -1670,11 +1961,38 @@ const App = (() => {
     // Reset via URL query param ?reset=1
     if (typeof window !== 'undefined' && window.location && window.location.search && window.location.search.includes('reset=1')) {
       Storage.resetAllData();
+      if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+        Zodiac.applyTheme();
+      }
       try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
     }
 
     // Always show Splash screen on load; pre-populate lobby actions in background
     _updateHomeActions();
+  }
+
+  function refreshZodiacUI() {
+    if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
+      Zodiac.applyTheme();
+    }
+    if (typeof Profile !== 'undefined') {
+      if (Profile.render) Profile.render();
+      const zodiacModal = document.getElementById('modal-zodiac');
+      if (zodiacModal && !zodiacModal.classList.contains('hidden') && Profile.renderZodiacPicker) {
+        Profile.renderZodiacPicker();
+      }
+    }
+    _renderHomeWhisper();
+  }
+
+  function onZodiacStreakReset(res) {
+    if (res && res.reset) {
+      const msg = (typeof I18n !== 'undefined' && I18n.t)
+        ? I18n.t('toast_zodiac_aries_reset')
+        : 'Ngọn lửa vừa vụt tắt - chuỗi trở về 0';
+      showToast(msg, 'warning');
+      _renderHomeWhisper();
+    }
   }
 
   return {
@@ -1692,7 +2010,10 @@ const App = (() => {
     closeBuyHintModal,
     resumeGame,
     onLanguageChange,
-    renderDailyTrophy: _renderDailyTrophy
+    renderDailyTrophy: _renderDailyTrophy,
+    refreshZodiacUI,
+    onZodiacStreakReset,
+    showZodiacUnlockModal
   };
 })();
 
