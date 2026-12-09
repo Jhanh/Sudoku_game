@@ -1,20 +1,22 @@
 # 💾 Sơ đồ 04: Mô hình dữ liệu & hệ thống tính điểm (Storage & scoring)
 
-Tài liệu này mô hình hóa cấu trúc **8 khóa dữ liệu bền vững** trong `localStorage`, đường ống tính toán điểm số (**Scoring Pipeline**) và cơ chế sao lưu / khôi phục tệp JSON giữa các thiết bị.
+Tài liệu này mô hình hóa cấu trúc **9 khóa dữ liệu bền vững** trong `localStorage`, đường ống tính toán điểm số (**Scoring Pipeline**) và cơ chế sao lưu / khôi phục tệp JSON giữa các thiết bị.
 
 ---
 
 ## 🗄️ 1. Cấu trúc dữ liệu lưu trữ (LocalStorage schema)
 
-Module `Storage` phân tách rạch ròi trạng thái ván đang chơi, hồ sơ cá nhân, thống kê 3 độ khó, lịch sử Thử thách ngày trọn đời và các tùy chọn cài đặt:
+Module `Storage` phân tách rạch ròi trạng thái ván đang chơi, hồ sơ cá nhân, thống kê 3 độ khó, lịch sử Thử thách ngày trọn đời, nhật ký Easter Egg 12 cung hoàng đạo và các tùy chọn cài đặt:
 
 ```mermaid
 erDiagram
     SAVED_GAME ||--o{ UNDO_ACTION : contains
     USER_PROFILE ||--|{ DIFFICULTY_STATS : tracks
     USER_PROFILE ||--o{ DAILY_RECORD : collects
+    USER_PROFILE ||--|| ZODIAC_EASTER : unlocks
 
     SAVED_GAME {
+        string matchId "Mã định danh duy nhất của ván đấu"
         string difficulty "easy | medium | hard"
         int_array puzzle "Mảng 81 ô đề bài gốc"
         int_array current "Mảng 81 ô người chơi đang điền (0..9)"
@@ -34,6 +36,10 @@ erDiagram
         int autoNotesPenalty "Điểm phạt Bút chì nhanh (0 | 100 | 200 | 300)"
         bool fastFillMode "Trạng thái bật/tắt Tia chớp"
         int fastFillDigit "Chữ số đang khóa (null | 1..9)"
+        bool notesPlaced "Cờ ghi nhận đã từng viết số ghi chú nháp"
+        bool undoUsed "Cờ ghi nhận đã từng dùng Hoàn tác"
+        bool firstMoveMade "Cờ ghi nhận đã thực hiện nước điền số đầu tiên"
+        bool fastFillAlwaysOn "Cờ theo dõi Tia chớp bật liên tục từ đầu ván"
         bool isDaily "Cờ đánh dấu ván Thử thách ngày"
         string dailyDateStr "Chuỗi ngày YYYY-MM-DD (nếu là ván ngày)"
     }
@@ -51,6 +57,8 @@ erDiagram
     USER_PROFILE {
         string name "Tên kỳ thủ hiển thị"
         int totalPlayTime "Tổng thời gian chơi lũy kế (giây)"
+        string zodiac "Chủ đề cung hoàng đạo: default | aries..pisces"
+        bool zodiacAuto "Tự động đổi chủ đề theo cung tháng hiện tại"
     }
 
     DIFFICULTY_STATS {
@@ -73,6 +81,13 @@ erDiagram
         int score "Điểm số cao nhất đạt được trong ngày đó"
         int time "Thời gian giải nhanh nhất (giây)"
         int mistakes "Số lỗi mắc phải"
+    }
+
+    ZODIAC_EASTER {
+        string_array unlocked "Danh sách cung hoàng đạo đã mở khóa (khởi đầu rỗng 0/12)"
+        object ariesDaily "Chuỗi thắng trong ngày { date, streak } (Offline-First new Date())"
+        object seasonState "Tiến độ tích lũy theo mùa <sign>_<year>"
+        object dailyActivity "Nhật ký thắng theo ngày YYYY-MM-DD (giữ tối đa 400 ngày gần nhất)"
     }
 
     APP_SETTINGS {
@@ -139,7 +154,7 @@ flowchart TD
 
     subgraph EXPORT_FLOW ["📤 1. Quy trình xuất dữ liệu (Storage.exportData)"]
         E_ACT["Người chơi bấm 'Xuất dữ liệu' trong Cài đặt"]
-        E_PKG["Thu thập trọn bộ 8 nguồn: Game đang dở, Profile, Stats,<br/>Daily lịch sử cúp, Settings, Sound, Language & Theme"]
+        E_PKG["Thu thập trọn bộ 9 nguồn: Game đang dở, Profile, Stats,<br/>Daily lịch sử cúp, ZodiacEaster, Settings, Sound, Language & Theme"]
         E_SAVE["Mở hộp thoại Save As (showSaveFilePicker)<br/>hoặc tải xuống tệp sudoku_backup_YYYY-MM-DD.json"]
         E_ACT --> E_PKG --> E_SAVE
     end
@@ -151,8 +166,8 @@ flowchart TD
     subgraph IMPORT_FLOW ["📥 2. Quy trình nhập dữ liệu (Storage.importData)"]
         I_ACT["Người chơi bấm 'Nhập tệp' & chọn tệp .json"]
         I_CONFIRM["Hộp thoại xác nhận cảnh báo ghi đè dữ liệu hiện tại"]
-        I_VALID["Kiểm tra schema hợp lệ (xác thực mảng current & solution<br/>của ván dở, chuẩn hóa chỉ số thống kê & gộp lịch sử ngày)"]
-        I_SYNC["Cập nhật LocalStorage & đồng bộ giao diện tức thì<br/>(Chủ đề, Ngôn ngữ, Âm thanh, Sảnh chính, Lịch ngày & Hồ sơ)"]
+        I_VALID["Kiểm tra schema hợp lệ (xác thực mảng current & solution<br/>của ván dở, khôi phục zodiacEaster & zodiac/zodiacAuto, gộp ngày)"]
+        I_SYNC["Cập nhật LocalStorage & đồng bộ giao diện tức thì<br/>(Chủ đề Sáng/Tối & cung hoàng đạo, Ngôn ngữ, Âm thanh, 4 sảnh)"]
         I_ACT --> I_CONFIRM --> I_VALID --> I_SYNC
     end
 

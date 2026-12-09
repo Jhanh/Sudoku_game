@@ -18,7 +18,7 @@ flowchart TB
     classDef domainService fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
 
     subgraph SUB_UI ["🖥️ 1. Phân hệ giao diện & tương tác (Serene Porcelain UI)"]
-        UI_BOX["4 tab sảnh chính (Trang chủ, Thử thách ngày, Biến thể, Hồ sơ),<br/>Bàn cờ sứ 9x9, Numpad 3x3, 6 công cụ & hệ thống hộp thoại<br/>(UIBoard, UIControls, Profile, Tutorial, Variants, Icons)"]
+        UI_BOX["4 tab sảnh chính (Trang chủ, Thử thách ngày, Biến thể, Hồ sơ),<br/>12 cung hoàng đạo bí ẩn & Lời thì thầm theo mùa, Bàn cờ sứ 9x9, Numpad 3x3 & hộp thoại<br/>(UIBoard, UIControls, Profile, Tutorial, Variants, Icons, Zodiac)"]
     end
     class SUB_UI,UI_BOX domainUI;
 
@@ -33,7 +33,7 @@ flowchart TB
     class SUB_STATE,STATE_BOX domainState;
 
     subgraph SUB_SERV ["💾 4. Phân hệ dịch vụ nền & lưu trữ (Infrastructure & Services)"]
-        SERV_BOX["Lưu ván dở, lịch sử Thử thách ngày trọn đời, điểm Hồ sơ vĩnh viễn,<br/>sao lưu/khôi phục JSON, âm thanh Web Audio & đa ngôn ngữ<br/>(Storage, Sound, I18n)"]
+        SERV_BOX["Lưu ván dở, lịch sử Thử thách ngày trọn đời, điểm Hồ sơ vĩnh viễn,<br/>nhật ký Easter Egg 12 cung, sao lưu/khôi phục JSON, âm thanh Web Audio & đa ngôn ngữ<br/>(Storage, Sound, I18n)"]
     end
     class SUB_SERV,SERV_BOX domainService;
 
@@ -55,16 +55,16 @@ Toàn bộ kiến trúc nội bộ được phân tách mạch lạc thành 4 t�
 
 | STT | Tài liệu chuyên sâu | Nội dung mô hình hóa | Liên kết |
 |:---:|:---|:---|:---:|
-| **01** | **Kiến trúc phân tầng 12 module** | Phân tầng Presentation, Business Logic và Infrastructure theo chuẩn Module Pattern (IIFE), trách nhiệm 12 module JS, 7 tệp CSS và danh mục API công khai. | [Xem sơ đồ 01](01_component_architecture.md) |
-| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng 4 sảnh chính, hộp thoại thông tin một nút bấm, chuyển đổi chế độ chơi (Thường, Tia chớp, Ghi chú, Bút chì nhanh) và vòng đời 3 mạng lỗi / Hồi sinh. | [Xem sơ đồ 02](02_game_state_lifecycle.md) |
-| **03** | **Luồng dữ liệu & trình tự tương tác** | Biểu đồ tuần tự khi điền số (kèm tự xóa ghi chú theo cài đặt), bảo vệ ô đúng khi Xóa, vòng lặp Tia chớp và thuật toán sinh đề ngẫu nhiên / theo ngày. | [Xem sơ đồ 03](03_data_flow_and_sequences.md) |
-| **04** | **Mô hình dữ liệu & hệ thống tính điểm** | Cấu trúc 8 khóa LocalStorage (bao gồm lịch sử Thử thách ngày và điểm Hồ sơ), đường ống tính điểm cuối ván và quy trình sao lưu / khôi phục JSON. | [Xem sơ đồ 04](04_storage_and_scoring_models.md) |
+| **01** | **Kiến trúc phân tầng 13 module** | Phân tầng Presentation, Business Logic và Infrastructure theo chuẩn Module Pattern (IIFE), trách nhiệm 13 module JS (bao gồm hệ thống 12 cung hoàng đạo), 7 tệp CSS và danh mục API công khai. | [Xem sơ đồ 01](01_component_architecture.md) |
+| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng 4 sảnh chính, cơ chế khám phá 12 cung hoàng đạo (thẻ bí ẩn `???`, vinh danh Style A), hộp thoại thông tin một nút bấm, chuyển đổi chế độ chơi và vòng đời 3 mạng lỗi / Hồi sinh. | [Xem sơ đồ 02](02_game_state_lifecycle.md) |
+| **03** | **Luồng dữ liệu & trình tự tương tác** | Biểu đồ tuần tự khi điền số (kèm tự xóa ghi chú theo cài đặt), bảo vệ ô đúng khi Xóa, vòng lặp Tia chớp, thuật toán sinh đề và luồng đánh thức Easter Egg 12 cung theo mùa. | [Xem sơ đồ 03](03_data_flow_and_sequences.md) |
+| **04** | **Mô hình dữ liệu & hệ thống tính điểm** | Cấu trúc 9 khóa LocalStorage (bao gồm lịch sử Thử thách ngày, tiến trình Easter Egg `sudoku_zodiac_easter` và điểm Hồ sơ), đường ống tính điểm cuối ván và quy trình sao lưu / khôi phục JSON. | [Xem sơ đồ 04](04_storage_and_scoring_models.md) |
 
 ---
 
 ## 🛠️ 3. Nguyên tắc thiết kế cốt lõi
 
 1. **Pure Vanilla JS (Zero Dependencies):** Toàn bộ ứng dụng vận hành trực tiếp trên trình duyệt từ tệp `index.html` mà không cần công cụ đóng gói hay thư viện ngoài.
-2. **Module Pattern & đóng gói độc lập:** Cả 12 tệp JavaScript đều được đóng gói trong closure IIFE riêng biệt, bảo vệ trạng thái nội bộ và giao tiếp qua API rõ ràng.
+2. **Module Pattern & đóng gói độc lập:** Cả 13 tệp JavaScript đều được đóng gói trong closure IIFE riêng biệt, bảo vệ trạng thái nội bộ và giao tiếp qua API rõ ràng.
 3. **Single Source of Truth:** Module `Game` giữ vai trò nguồn trạng thái duy nhất cho ván đấu đang diễn ra, đồng bộ ra `UIBoard` và `UIControls` thông qua cơ chế callback phản ứng.
 4. **Lưu trữ bền vững & di động:** Tự động lưu sau mỗi nước đi vào `localStorage` kèm bộ nhớ đệm dự phòng và cơ chế xuất/nhập tệp `.json` đầy đủ giữa các thiết bị.

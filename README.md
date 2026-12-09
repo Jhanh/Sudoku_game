@@ -43,12 +43,14 @@
 * Cho phép khóa một chữ số trên bàn phím số (hoặc nhấp vào ô đã có số trên bàn cờ) rồi nhấp liên tục vào các ô trống để điền nhanh trong chớp mắt.
 * Khi một chữ số đã hoàn thành đủ 9 ô, phím số đó tự động ẩn đi nhưng **vẫn giữ nguyên vị trí vật lý cố định** trên bàn phím 3x3 nhằm bảo toàn phản xạ trí nhớ cơ bắp.
 
-### 6. 🎨 Ngôn ngữ thiết kế sứ xúc giác (Serene Sky & Tactile Porcelain) & âm thanh Web Audio
-* Không gian thị giác bầu trời dịu nhẹ (Light mode) và hoàng hôn sâu lắng (Dark mode) kết hợp khung bàn cờ sứ nổi khối, phím bấm 3D êm ái, biểu tượng vector Lucide sắc nét và hệ thống 9 bậc danh hiệu kỳ thủ trên trang Hồ sơ 1 màn hình không cuộn.
-* Toàn bộ 10 hiệu ứng âm thanh (tiếng gõ gỗ, đàn Marimba tăng cao độ theo chuỗi Combo, chuông gợi ý, khải hoàn ca chiến thắng) được tổng hợp thời gian thực bằng Web Audio API với dung lượng tệp âm thanh ngoài bằng 0.
+### 6. 🎨 Hệ thống chủ đề 12 cung hoàng đạo bí ẩn, sứ xúc giác & âm thanh Web Audio
+* Ngôn ngữ thị giác **Serene Sky & Tactile Porcelain** trên cả hai chế độ Sáng (bầu trời sớm mai) và Tối (hoàng hôn sâu lắng), kết hợp **12 bảng màu cung hoàng đạo bí ẩn** (Bạch Dương đến Song Ngư) ẩn mình chờ người chơi tự tay khám phá và đánh thức theo từng mùa trong năm.
+* Khởi đầu từ giao diện mặc định *Serene Sky* (`0/12` cung), Sảnh Trang chủ sẽ khẽ hé lộ **Lời thì thầm ẩn dụ (Whisper Hint)** ứng với cung hoàng đạo của mùa hiện tại, đi kèm hiệu ứng **Hào quang thức tỉnh** dần ửng sáng khi bạn tiến gần tới cột mốc mở khóa ẩn.
+* Đánh thức mỗi chòm sao sẽ mở ra hộp thoại vinh danh bí mật (**Áp dụng ngay** hoặc **Để sau**), mở khóa bảng chọn cung tại sảnh **Hồ sơ** & **Cài đặt** (các cung chưa khám phá giữ trạng thái bí ẩn `???`) và đồng bộ bảng màu xuyên suốt cả **4 sảnh điều hướng**, khung bàn cờ sứ, nút bấm 3D xúc giác cùng **thẻ Hồ sơ kỳ thủ** với huy hiệu avatar sứ nổi khối và đồ họa chòm sao SVG tinh tế.
+* Toàn bộ biểu tượng giao diện chuẩn vector Lucide sắc nét và 10 hiệu ứng âm thanh (tiếng gõ gỗ, đàn Marimba tăng cao độ theo chuỗi Combo, chuông gợi ý, khải hoàn ca chiến thắng) được tổng hợp thời gian thực bằng Web Audio API với dung lượng tệp âm thanh ngoài bằng 0.
 
 ### 7. 📁 Sao lưu & khôi phục tiến trình chuẩn bản địa (JSON Backup)
-* Ứng dụng File System Access API mở trực tiếp hộp thoại "Save As..." để bạn chọn thư mục lưu tệp `.json` sao lưu toàn bộ hồ sơ, thống kê, bộ sưu tập thử thách ngày, cài đặt và ván cờ đang chơi dở giữa các máy tính khác nhau.
+* Ứng dụng File System Access API mở trực tiếp hộp thoại "Save As..." để bạn chọn thư mục lưu tệp `.json` sao lưu toàn bộ hồ sơ, thống kê, bộ sưu tập thử thách ngày, tiến trình khám phá 12 cung hoàng đạo, cài đặt và ván cờ đang chơi dở giữa các máy tính khác nhau.
 
 ---
 
@@ -92,28 +94,29 @@ Sudoku_game/
 ├── docs/                      # Tài liệu kiến trúc hệ thống, sơ đồ Mermaid & cẩm nang tra cứu
 │   ├── Sudoku.docx                     # Cẩm nang tra cứu luật chơi, cấp bậc danh hiệu & tính điểm
 │   ├── README.md                       # Sơ đồ tổng thể 4 phân hệ chính (Master System Map)
-│   ├── 01_component_architecture.md    # Kiến trúc 3 tầng & 12 module JavaScript IIFE
+│   ├── 01_component_architecture.md    # Kiến trúc 3 tầng & 13 module JavaScript IIFE
 │   ├── 02_game_state_lifecycle.md      # Máy trạng thái màn hình, chế độ chơi & vòng đời 3 mạng lỗi
 │   ├── 03_data_flow_and_sequences.md   # Sơ đồ tuần tự điền số, Tia chớp & thuật toán sinh đề
 │   └── 04_storage_and_scoring_models.md # Sơ đồ thực thể LocalStorage, công thức điểm & sao lưu JSON
 ├── css/                       # Hệ thống 7 module CSS thuần khiết (Serene Sky & Tactile Porcelain)
-│   ├── main.css               # Design tokens Sáng/Tối, nền bầu trời pastel, nút xúc giác & thông báo PC
+│   ├── main.css               # Design tokens Sáng/Tối, 12 chủ đề cung hoàng đạo, nút xúc giác & thông báo PC
 │   ├── splash.css             # Giao diện & hoạt ảnh màn hình chào mừng khởi đầu
 │   ├── lobby.css              # Sảnh Trang chủ 3D Isometric, thẻ chọn nhanh, Biến thể & thanh Dock kính mờ
 │   ├── daily.css              # Sảnh Thử thách ngày 2 cột, đài trưng bày 5 cúp tháng & lịch sao vàng
 │   ├── gameplay.css           # Bàn cờ sứ 9x9, phím bấm 3D Numpad 3x3, 6 công cụ & huy hiệu combo
-│   ├── profile.css            # Sảnh Hồ sơ 1 màn hình: thẻ kỳ thủ gradient, 9 cấp bậc & thống kê nhóm
-│   └── modals.css             # Hộp thoại Hướng dẫn, Cài đặt, Hồi sinh, Đổi gợi ý, Luật chơi & Kết quả
-└── js/                        # Hệ thống 12 module JavaScript IIFE độc lập
+│   ├── profile.css            # Sảnh Hồ sơ 1 màn hình: thẻ cung hoàng đạo, avatar sứ, 9 cấp bậc & thống kê nhóm
+│   └── modals.css             # Hộp thoại Hướng dẫn, Cài đặt, 12 cung hoàng đạo, Hồi sinh, Đổi gợi ý & Kết quả
+└── js/                        # Hệ thống 13 module JavaScript IIFE độc lập
     ├── icons.js               # Động cơ biểu tượng vector chuẩn Lucide tập trung thích ứng chủ đề
+    ├── zodiac.js              # Hệ thống 12 cung hoàng đạo bí ẩn: Whisper Hint, bảng màu 4 sảnh, chòm sao & huy hiệu SVG
     ├── sudoku-engine.js       # Thuật toán sinh đề duy nhất nghiệm, chấm độ khó logic & PRNG theo ngày
     ├── game.js                # Trung tâm trạng thái ván đấu, tính điểm, 3 lỗi sai, hồi sinh & hoàn tác
-    ├── storage.js             # Quản trị LocalStorage bền vững, lịch sử ngày, điểm Hồ sơ & sao lưu JSON
+    ├── storage.js             # Quản trị 9 khóa LocalStorage bền vững, lịch sử ngày, tiến trình cung & sao lưu JSON
     ├── sound.js               # Bộ tổng hợp âm thanh Web Audio API thời gian thực (10 hiệu ứng SFX)
     ├── i18n.js                # Động cơ bản địa hóa song ngữ tức thì (Tiếng Việt / English)
     ├── ui-board.js            # Hiển thị 81 ô bàn cờ, tô sáng liên đới, ghi chú & sóng mở màn
     ├── ui-controls.js         # Điều khiển Numpad 3x3, đồng hồ, thanh thông số, 6 công cụ & banner gợi ý
-    ├── profile.js             # Hiển thị hồ sơ kỳ thủ, 9 bậc danh hiệu, biểu đồ tỉ lệ thắng & kỷ lục
+    ├── profile.js             # Hiển thị thẻ Hồ sơ cung hoàng đạo, 9 bậc danh hiệu, biểu đồ & kỷ lục
     ├── tutorial.js            # Hướng dẫn trực quan 3 bước cốt lõi không gây xao nhãng
     ├── variants.js            # Giới thiệu đặc trưng & tra cứu luật chơi của 4 biến thể Sudoku
     └── app.js                 # Điều phối trung tâm, điều hướng 4 tab sảnh, lịch ngày & phím tắt toàn cục

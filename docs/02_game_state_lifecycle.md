@@ -22,10 +22,10 @@ flowchart TD
     class SCR_SPLASH,SCR_LOBBY screen;
 
     subgraph SUB_TABS ["4 tab chức năng trên thanh điều hướng đáy"]
-        TAB_HOME["1. Trang chủ<br/>(3 thẻ chơi nhanh HOẶC thẻ tiếp tục ván dở)"]
+        TAB_HOME["1. Trang chủ<br/>(3 thẻ chơi nhanh HOẶC ván dở + Lời thì thầm theo mùa)"]
         TAB_DAILY["2. Thử thách ngày<br/>(Lịch tháng, 5 cúp tiến hóa & 4 dấu ấn mùa)"]
         TAB_VAR["3. Biến thể<br/>(Killer, Đường chéo, Samurai, Jigsaw)"]
-        TAB_PROF["4. Hồ sơ<br/>(9 cấp bậc danh hiệu, tỉ lệ thắng & kỷ lục)"]
+        TAB_PROF["4. Hồ sơ<br/>(Thẻ cung hoàng đạo ẩn/mở, 9 cấp bậc, tỉ lệ thắng & kỷ lục)"]
     end
     class TAB_HOME,TAB_DAILY,TAB_VAR,TAB_PROF tabNode;
 
@@ -37,14 +37,18 @@ flowchart TD
     subgraph SUB_MODALS ["Hộp thoại thông tin & hệ thống"]
         MOD_TUT["Hộp thoại Cách chơi (3 bước)"]
         MOD_INFO["Hộp thoại Luật chơi một nút bấm<br/>(App.showInfoModal - Đã hiểu)"]
-        MOD_SET["Hộp thoại Cài đặt & Sao lưu JSON"]
+        MOD_SET["Hộp thoại Cài đặt & Sao lưu JSON<br/>(Ẩn hàng Chọn cung khi 0/12)"]
+        MOD_ZOD["Hộp thoại Chọn 12 cung hoàng đạo<br/>(#modal-zodiac - Mở khóa từ 1..12/12, thẻ chưa mở là ???)"]
+        MOD_ZOD_UNLOCK["Hộp thoại Vinh danh mở khóa Style A<br/>(#modal-zodiac-unlock - Áp dụng ngay / Để sau)"]
     end
-    class MOD_TUT,MOD_INFO,MOD_SET modal;
+    class MOD_TUT,MOD_INFO,MOD_SET,MOD_ZOD,MOD_ZOD_UNLOCK modal;
 
     TAB_HOME <-->|"Bấm 'Cách chơi'"| MOD_TUT
     TAB_DAILY <-->|"Xem luật thử thách"| MOD_INFO
     TAB_VAR <-->|"Bấm 'Xem luật chơi'"| MOD_INFO
     TAB_PROF <-->|"Bấm nút bánh răng"| MOD_SET
+    TAB_PROF <-->|"Khi đã mở >= 1 cung:<br/>Bấm nút bảng màu / avatar sứ"| MOD_ZOD
+    MOD_SET <-->|"Khi đã mở >= 1 cung:<br/>Bấm 'Chọn cung'"| MOD_ZOD
 
     TAB_HOME -->|"Chọn thẻ Dễ / Trung bình / Khó<br/>hoặc Tiếp tục ván đang chơi"| IN_GAME["Màn hình ván đấu (Gameplay)<br/>(Bàn cờ sứ 9x9, Numpad 3x3, 6 công cụ)"]
     TAB_DAILY -->|"Bấm 'Chơi' trên ngày được chọn"| IN_GAME
@@ -57,10 +61,12 @@ flowchart TD
     IN_GAME <-->|"Phím Space / nút Tạm dừng"| PAUSE_OVERLAY
     IN_GAME <-->|"Bấm Gợi ý / phím H khi hết lượt miễn phí"| MOD_BUY_HINT
 
-    IN_GAME -->|"Điền đúng trọn vẹn 81 ô"| MOD_VICTORY["Hộp thoại Chiến thắng<br/>(Confetti, tổng điểm & lưu cúp ngày)"]
+    IN_GAME -->|"Điền đúng trọn vẹn 81 ô"| MOD_VICTORY["Hộp thoại Chiến thắng<br/>(Confetti, tổng điểm, lưu cúp ngày & kiểm tra Easter Egg)"]
     IN_GAME -->|"Từ bỏ tại mốc 3/3 lỗi hoặc bấm Bỏ cuộc"| MOD_GAMEOVER["Hộp thoại Kết thúc ván<br/>(Tổng kết điểm & điều hướng thông minh)"]
     class MOD_VICTORY,MOD_GAMEOVER endNode;
 
+    MOD_VICTORY -->|"Đóng khi vừa mở khóa cung mới"| MOD_ZOD_UNLOCK
+    MOD_ZOD_UNLOCK -->|"Chọn 'Áp dụng ngay' hoặc 'Để sau'<br/>trước khi chuyển tiếp"| SCR_LOBBY
     MOD_VICTORY -->|"Ván mới (Classic) / Về lịch thử thách (Daily)"| SCR_LOBBY
     MOD_GAMEOVER -->|"Ván mới / Thử lại ngày này"| IN_GAME
     MOD_GAMEOVER -->|"Về sảnh chính / Về lịch thử thách"| SCR_LOBBY

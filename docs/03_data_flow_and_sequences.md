@@ -144,3 +144,53 @@ flowchart TD
     class GEN_UNIQUE,GEN_MATCH decision;
     class GEN_DONE success;
 ```
+
+---
+
+## ✨ 4. Luồng đánh thức Easter Egg 12 cung hoàng đạo theo mùa (Offline-First)
+
+Hệ thống sử dụng trực tiếp đồng hồ cục bộ của thiết bị (`new Date()` qua `Zodiac.getNow()`, hoàn toàn không cần kết nối mạng) để xác định cung hoàng đạo đang diễn ra và kiểm tra các cờ theo dõi trong ván đấu (`matchId`, `firstMoveMade`, `fastFillAlwaysOn`, `notesPlaced`, `undoUsed`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Player as 👤 Người chơi
+    participant Home as 🏠 Sảnh Trang chủ / App
+    participant Game as ⚙️ Game.js
+    participant Zodiac as ✨ Zodiac.js
+    participant Storage as 💾 Storage.js
+
+    Home->>Zodiac: Zodiac.getWhisperData(getNow())
+    alt Cung mùa hiện tại chưa mở khóa
+        alt Tiến độ == 0
+            Zodiac-->>Home: { visible: true, showProgress: false }
+            Home-->>Player: Hiện 1 dòng Lời thì thầm ẩn dụ (ẩn con số)
+        else Tiến độ >= 1
+            Zodiac-->>Home: { visible: true, showProgress: true, pct, accent }
+            Home-->>Player: Hiện huy hiệu tiến độ gọn + dải sáng 2px ửng màu cung
+        end
+    else Cung mùa hiện tại đã mở khóa
+        Zodiac-->>Home: { visible: false }
+        Home-->>Player: Ẩn Lời thì thầm để Trang chủ tinh gọn
+    end
+
+    Player->>Game: Giải ván đấu (cập nhật notesPlaced, undoUsed, firstMoveMade, fastFillAlwaysOn)
+    alt Thắng ván (_completeMatchWin)
+        Game->>Zodiac: Zodiac.recordWin(matchSummary có matchId)
+        Zodiac->>Storage: Ghi nhận dailyActivity & tiến độ mùa vào sudoku_zodiac_easter
+        alt Đạt ngưỡng mở khóa cung mới
+            Zodiac-->>Game: { unlockedNow: true, unlockedSign }
+            Game-->>Home: onGameOver('win', state, breakdown, zodiacResult)
+            Home-->>Player: Hiện #modal-gameover; khi bấm đóng -> nổ #modal-zodiac-unlock (Áp dụng ngay / Để sau)
+        else Cộng tiến độ (chưa đủ mốc)
+            Zodiac-->>Game: { progressed: true, progress }
+            Home-->>Player: Hiện Toast "Ánh sao đang dần thức tỉnh..."
+        end
+    else Thua hoặc bỏ cuộc (giveUp / abandonSaved / ghi đè ván dở)
+        Game->>Zodiac: Zodiac.recordLossOrAbandon()
+        opt Đang ở mùa Bạch Dương và có chuỗi >= 1
+            Zodiac->>Storage: Đặt ariesDaily.streak = 0
+            Home-->>Player: Hiện Toast thông báo chuỗi đã trở về 0
+        end
+    end
+```
