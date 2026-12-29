@@ -5,7 +5,6 @@ const Game = (() => {
   let state = null;
   let timerInterval = null;
   let conflictTimer = null;
-  let hintTimer = null;
   let lastHintTime = 0;
   let onUpdate = null;
   let onGameOver = null;
@@ -16,27 +15,54 @@ const Game = (() => {
       clearTimeout(conflictTimer);
       conflictTimer = null;
     }
-    if (hintTimer) {
-      clearTimeout(hintTimer);
-      hintTimer = null;
-    }
   }
 
-  const DIFF_LABELS = { easy: 'Dễ', medium: 'Trung bình', hard: 'Khó' };
-  const SCORE_PER_CELL = { easy: 10, medium: 20, hard: 40 };
-  const PERFECT_BONUS = { easy: 100, medium: 200, hard: 300 };
+  function _syncDisplayScore() {
+    if (!state) return;
+    if (!Number.isFinite(state.rawScore)) {
+      state.rawScore = Number.isFinite(state.score) ? state.score : 0;
+    }
+    state.score = Math.max(0, state.rawScore);
+  }
+
+  function _clearHintOverlayState() {
+    if (!state) return;
+    state.hintOverlay = null;
+    state.hintExplanation = null;
+    state.hintedCell = null;
+  }
+
+  const DIFF_LABELS = {
+    easy: 'Dễ',
+    medium: 'Trung bình',
+    hard: 'Khó',
+    expert: 'Chuyên gia',
+    legend: 'Huyền thoại'
+  };
+  const SCORE_PER_CELL = { easy: 10, medium: 20, hard: 40, expert: 65, legend: 100 };
+  const PERFECT_BONUS = { easy: 100, medium: 200, hard: 300, expert: 500, legend: 700 };
 
   /* ---- mistake & revive configuration ---- */
-  const MISTAKE_PENALTIES = { easy: 5, medium: 7, hard: 10 };
-  const REVIVE_BASE_COST = { easy: 50, medium: 100, hard: 150 };
-  const HINT_PERMANENT_COST = { easy: 50, medium: 100, hard: 150 };
-  const AUTO_NOTES_COST = { easy: 100, medium: 200, hard: 300 };
+  const MISTAKE_PENALTIES = { easy: 5, medium: 7, hard: 10, expert: 15, legend: 25 };
+  const FREE_HINTS_COUNT = { easy: 3, medium: 3, hard: 3, expert: 3, legend: 5 };
+  const REVIVE_BASE_COST = { easy: 50, medium: 100, hard: 150, expert: 250, legend: 400 };
+  const HINT_PERMANENT_COST = { easy: 50, medium: 100, hard: 150, expert: 250, legend: 400 };
+  const TIME_MULTIPLIER_CONFIG = {
+    easy: { peak: 55, base: 135 },
+    medium: { peak: 120, base: 300 },
+    hard: { peak: 225, base: 570 },
+    expert: { peak: 420, base: 1050 },
+    legend: { peak: 810, base: 1980 }
+  };
+  const AUTO_NOTES_SPEED_CAP = 1.5;
 
   /* ---- penalties configuration ---- */
   const HINT_PENALTIES = {
     easy: [30, 50, 70],
     medium: [50, 70, 90],
-    hard: [50, 100, 150]
+    hard: [50, 100, 150],
+    expert: [70, 140, 200],
+    legend: [60, 100, 180, 250, 350]
   };
 
   function getHintPenalty(difficulty, hintCountUsed) {
@@ -51,6 +77,7 @@ const Game = (() => {
 
   /* ---- scoring multipliers ---- */
   function getStreakMultiplier(streak) {
+    if (streak >= 51) return 2.5;
     if (streak >= 41) return 2.0;
     if (streak >= 31) return 1.7;
     if (streak >= 21) return 1.5;
@@ -58,37 +85,36 @@ const Game = (() => {
     return 1.0;
   }
 
-  function getTimeMultiplier(difficulty, seconds) {
-    if (difficulty === 'easy') {
-      if (seconds < 90) return 2.0;
-      if (seconds < 300) return 1.5;
-      return 1.0;
+  function getTimeMultiplier(difficulty, seconds, autoNotesUsed = false) {
+    const cfg = TIME_MULTIPLIER_CONFIG[difficulty];
+    if (!cfg) return 1.0;
+    if (seconds == null || typeof seconds === 'boolean') return 1.0;
+    const t = Number(seconds);
+    if (!Number.isFinite(t)) return 1.0;
+    let raw;
+    if (t <= cfg.peak) {
+      raw = 2.0;
+    } else if (t >= cfg.base) {
+      raw = 1.0;
+    } else {
+      raw = Math.round((1 + (cfg.base - t) / (cfg.base - cfg.peak)) * 100) / 100;
     }
-    if (difficulty === 'medium') {
-      if (seconds < 180) return 2.0;
-      if (seconds < 600) return 1.5;
-      return 1.0;
-    }
-    if (difficulty === 'hard') {
-      if (seconds < 360) return 2.0;
-      if (seconds < 1200) return 1.5;
-      return 1.0;
-    }
-    return 1.0;
+    return autoNotesUsed ? Math.min(raw, AUTO_NOTES_SPEED_CAP) : raw;
   }
 
   function getScoreBreakdown(st) {
     if (!st) return null;
-    const timeMult = getTimeMultiplier(st.difficulty, st.timer);
-    const autoNotesPenalty = st.autoNotesPenalty || 0;
-    const rawScore = st.score || 0;
-    const finalScore = Math.max(0, Math.round(Math.max(0, rawScore - autoNotesPenalty) * timeMult));
-    const baseScore = st.baseScore || 0;
+    const timeMult = getTimeMultiplier(st.difficulty, st.timer, !!st.autoNotesUsed);
+    const rawScore = Number.isFinite(st.rawScore) ? st.rawScore : (st.score || 0);
     const perfectBonus = st.perfectBonus || 0;
+    const subtotal = rawScore + perfectBonus;
+    const finalScore = Math.round(Math.max(0, subtotal) * timeMult);
+    const debt = rawScore < 0 ? Math.abs(rawScore) : 0;
+    const baseScore = st.baseScore || 0;
     const hintPenalties = st.hintPenalties || 0;
     const wrongPenalties = st.wrongPenalties || 0;
     const revivePenalties = st.revivePenalties || 0;
-    const comboBonus = Math.max(0, (rawScore + hintPenalties + wrongPenalties + revivePenalties - perfectBonus) - baseScore);
+    const comboBonus = Math.max(0, (rawScore + hintPenalties + wrongPenalties + revivePenalties) - baseScore);
     const cellPts = SCORE_PER_CELL[st.difficulty] || 10;
 
     return {
@@ -102,9 +128,10 @@ const Game = (() => {
       hintPenalties,
       wrongPenalties,
       revivePenalties,
-      autoNotesPenalty,
       isPerfect: st.mistakes === 0 && perfectBonus > 0,
       rawScore,
+      debt,
+      subtotal,
       maxStreak: st.maxStreak || 0,
       currentStreak: st.correctStreak || 0,
       reviveCount: st.reviveCount || 0,
@@ -129,7 +156,12 @@ const Game = (() => {
     return 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   }
 
+  function _isMistakeLocked() {
+    return Boolean(state && !state.isTutorial && (state.mistakes || 0) >= 3);
+  }
+
   function _notifyLossOrAbandon() {
+    if (state && state.isTutorial) return;
     if (typeof Zodiac !== 'undefined' && typeof Zodiac.recordLossOrAbandon === 'function') {
       const res = Zodiac.recordLossOrAbandon();
       if (res && res.reset && typeof App !== 'undefined' && typeof App.onZodiacStreakReset === 'function') {
@@ -139,16 +171,25 @@ const Game = (() => {
   }
 
   function _completeMatchWin() {
+    if (state && state.isTutorial) {
+      state.isFinished = true;
+      state.isPaused = false;
+      stopTimer();
+      _clearTransientTimers();
+      _clearHintOverlayState();
+      if (onUpdate) onUpdate(state);
+      if (onGameOver) onGameOver('tutorial_win', state, null, null, null);
+      return;
+    }
     state.isFinished = true;
     state.isPaused = false;
     stopTimer();
     _clearTransientTimers();
-    if (state.mistakes === 0) {
-      state.perfectBonus = PERFECT_BONUS[state.difficulty] || 0;
-      state.score += state.perfectBonus;
-    }
+    _clearHintOverlayState();
+    state.perfectBonus = (state.mistakes === 0) ? (PERFECT_BONUS[state.difficulty] || 0) : 0;
     const breakdown = getScoreBreakdown(state);
-    Storage.recordGameResult(state.difficulty, true, state.timer, state.mistakes, breakdown.finalScore);
+    const recRes = Storage.recordGameResult(state.difficulty, true, state.timer, state.mistakes, breakdown.finalScore);
+    breakdown.newlyUnlockedDifficulties = (recRes && Array.isArray(recRes.newlyUnlocked)) ? recRes.newlyUnlocked : [];
     if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
       Storage.saveDailyResult(state.dailyDateStr, {
         result: 'win',
@@ -161,26 +202,40 @@ const Game = (() => {
     Storage.clearGame();
 
     let zodiacResult = null;
+    const matchSummary = {
+      matchId: state.matchId,
+      difficulty: state.difficulty,
+      mistakes: state.mistakes || 0,
+      hintsUsed: state.hintsUsed || 0,
+      autoNotesUsed: !!state.autoNotesUsed,
+      notesPlaced: !!state.notesPlaced,
+      undoUsed: !!state.undoUsed,
+      fastFillAlwaysOn: state.fastFillAlwaysOn !== false,
+      firstMoveMade: !!state.firstMoveMade,
+      reviveCount: state.reviveCount || 0,
+      timeMultiplier: breakdown.timeMultiplier,
+      maxStreak: state.maxStreak || 0,
+      timer: state.timer || 0,
+      isDaily: !!state.isDaily,
+      dailyDateStr: state.dailyDateStr || null
+    };
     if (typeof Zodiac !== 'undefined' && typeof Zodiac.recordWin === 'function') {
-      const matchSummary = {
-        matchId: state.matchId,
-        difficulty: state.difficulty,
-        mistakes: state.mistakes || 0,
-        hintsUsed: state.hintsUsed || 0,
-        autoNotesUsed: !!state.autoNotesUsed,
-        notesPlaced: !!state.notesPlaced,
-        undoUsed: !!state.undoUsed,
-        fastFillAlwaysOn: state.fastFillAlwaysOn !== false,
-        firstMoveMade: !!state.firstMoveMade,
-        reviveCount: state.reviveCount || 0,
-        timeMultiplier: breakdown.timeMultiplier,
-        maxStreak: state.maxStreak || 0
-      };
       zodiacResult = Zodiac.recordWin(matchSummary);
     }
 
+    let achResult = null;
+    if (typeof Achievements !== 'undefined' && typeof Achievements.recordMatchWin === 'function') {
+      achResult = Achievements.recordMatchWin(matchSummary);
+      if (achResult && Array.isArray(achResult.newlyUnlockedDifficulties) && achResult.newlyUnlockedDifficulties.length > 0) {
+        const merged = new Set(breakdown.newlyUnlockedDifficulties || []);
+        achResult.newlyUnlockedDifficulties.forEach(d => merged.add(d));
+        breakdown.newlyUnlockedDifficulties = [...merged];
+      }
+      breakdown.achievementResult = achResult;
+    }
+
     if (onUpdate) onUpdate(state);
-    if (onGameOver) onGameOver('win', state, breakdown, zodiacResult);
+    if (onGameOver) onGameOver('win', state, breakdown, zodiacResult, achResult);
   }
 
   function serializeState() {
@@ -197,13 +252,13 @@ const Game = (() => {
       hints: state.hints,
       hintsUsed: state.hintsUsed || 0,
       hintsBought: state.hintsBought || 0,
-      score: state.score,
+      rawScore: Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0),
+      score: Math.max(0, Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)),
       baseScore: state.baseScore,
       perfectBonus: state.perfectBonus || 0,
       hintPenalties: state.hintPenalties || 0,
       wrongPenalties: state.wrongPenalties || 0,
       revivePenalties: state.revivePenalties || 0,
-      autoNotesPenalty: state.autoNotesPenalty || 0,
       correctCount: state.correctCount,
       correctStreak: state.correctStreak,
       maxStreak: state.maxStreak,
@@ -227,6 +282,83 @@ const Game = (() => {
   }
 
   const MAX_UNDO_DEPTH = 100;
+  const MAX_NOTES_BATCH_UNDO = 5;
+
+  function _buildCleanBoard() {
+    const clean = new Array(81);
+    for (let i = 0; i < 81; i++) {
+      const v = state.current[i];
+      clean[i] = (v !== 0 && (state.given[i] || v === state.solution[i])) ? v : 0;
+    }
+    return clean;
+  }
+
+  function _hasCleanBoardConflict(cleanBoard, r, c, digit) {
+    for (let col = 0; col < 9; col++) {
+      if (cleanBoard[idx(r, col)] === digit) return true;
+    }
+    for (let row = 0; row < 9; row++) {
+      if (cleanBoard[idx(row, c)] === digit) return true;
+    }
+    const br = Math.floor(r / 3) * 3;
+    const bc = Math.floor(c / 3) * 3;
+    for (let row = br; row < br + 3; row++) {
+      for (let col = bc; col < bc + 3; col++) {
+        if (cleanBoard[idx(row, col)] === digit) return true;
+      }
+    }
+    return false;
+  }
+
+  function _encodeNotesSnapshot(notesObj) {
+    const encoded = {};
+    if (!notesObj || typeof notesObj !== 'object') return encoded;
+    const keys = Object.keys(notesObj);
+    for (let k = 0; k < keys.length; k++) {
+      const key = keys[k];
+      const parts = key.split(',');
+      if (parts.length !== 2) continue;
+      const r = Number(parts[0]);
+      const c = Number(parts[1]);
+      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r > 8 || c < 0 || c > 8) continue;
+      const list = notesObj[key];
+      if (!Array.isArray(list) || list.length === 0) continue;
+      let mask = 0;
+      for (let j = 0; j < list.length; j++) {
+        const d = list[j];
+        if (Number.isInteger(d) && d >= 1 && d <= 9) {
+          mask |= (1 << d);
+        }
+      }
+      if (mask !== 0) {
+        encoded[idx(r, c)] = mask;
+      }
+    }
+    return encoded;
+  }
+
+  function _decodeNotesSnapshot(snapshot) {
+    const decoded = {};
+    if (!snapshot || typeof snapshot !== 'object') return decoded;
+    const keys = Object.keys(snapshot);
+    for (let k = 0; k < keys.length; k++) {
+      const i = Number(keys[k]);
+      if (!Number.isInteger(i) || i < 0 || i >= 81) continue;
+      if (state && (state.current[i] !== 0 || (state.given && state.given[i]))) continue;
+      const mask = snapshot[keys[k]];
+      if (typeof mask !== 'number' || !Number.isFinite(mask) || mask <= 0) continue;
+      const digits = [];
+      for (let d = 1; d <= 9; d++) {
+        if (mask & (1 << d)) digits.push(d);
+      }
+      if (digits.length > 0) {
+        const r = Math.floor(i / 9);
+        const c = i % 9;
+        decoded[`${r},${c}`] = digits;
+      }
+    }
+    return decoded;
+  }
 
   function pushUndo(action) {
     if (!state || !state.undoStack) return;
@@ -237,7 +369,7 @@ const Game = (() => {
   }
 
   function save() {
-    if (state && !state.isFinished) {
+    if (state && !state.isFinished && !state.isTutorial) {
       Storage.saveGame(serializeState());
     }
   }
@@ -245,8 +377,9 @@ const Game = (() => {
   /* ---- timer ---- */
   function startTimer() {
     stopTimer();
+    if (state && state.isTutorial) return;
     timerInterval = setInterval(() => {
-      if (state && !state.isPaused && !state.isFinished && (state.mistakes || 0) < 3) {
+      if (state && !state.isPaused && !state.isFinished && !state.isTutorial && (state.mistakes || 0) < 3) {
         state.timer++;
         if (onUpdate) onUpdate(state, 'timer');
       }
@@ -259,23 +392,33 @@ const Game = (() => {
 
   /* ---- auto-remove notes ---- */
   function removeRelatedNotes(row, col, num) {
+    const selfIdx = idx(row, col);
+    const clearedSet = new Set();
+
+    const clearAt = (r, c) => {
+      const ci = idx(r, c);
+      const k = `${r},${c}`;
+      const list = state.notes[k];
+      if (!Array.isArray(list) || list.length === 0) return;
+      if (list.includes(num)) {
+        state.notes[k] = list.filter(n => n !== num);
+        if (ci !== selfIdx) clearedSet.add(ci);
+      }
+    };
+
     // Row
-    for (let c = 0; c < 9; c++) {
-      const k = `${row},${c}`;
-      if (state.notes[k]) state.notes[k] = state.notes[k].filter(n => n !== num);
-    }
+    for (let c = 0; c < 9; c++) clearAt(row, c);
     // Column
-    for (let r = 0; r < 9; r++) {
-      const k = `${r},${col}`;
-      if (state.notes[k]) state.notes[k] = state.notes[k].filter(n => n !== num);
-    }
+    for (let r = 0; r < 9; r++) clearAt(r, col);
     // Box
     const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
-    for (let r = br; r < br + 3; r++)
+    for (let r = br; r < br + 3; r++) {
       for (let c = bc; c < bc + 3; c++) {
-        const k = `${r},${c}`;
-        if (state.notes[k]) state.notes[k] = state.notes[k].filter(n => n !== num);
+        clearAt(r, c);
       }
+    }
+
+    return [...clearedSet];
   }
 
   function checkComplete() {
@@ -296,9 +439,12 @@ const Game = (() => {
   /* ---- public API ---- */
 
   function start(difficulty) {
-    const hadActive = (state !== null && !state.isFinished) ||
-      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
-    if (hadActive) {
+    const hadActiveReal = state !== null && !state.isFinished && !state.isTutorial;
+    const hadSaved = typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame();
+    if (state && state.isTutorial) {
+      state = null;
+    }
+    if (hadActiveReal || hadSaved) {
       _notifyLossOrAbandon();
     }
     _clearTransientTimers();
@@ -317,16 +463,16 @@ const Game = (() => {
       fixed: givenArr,
       mistakes: 0,
       reviveCount: 0,
-      hints: 3,
+      hints: FREE_HINTS_COUNT[difficulty] || 3,
       hintsUsed: 0,
       hintsBought: 0,
+      rawScore: 0,
       score: 0,
       baseScore: 0,
       perfectBonus: 0,
       hintPenalties: 0,
       wrongPenalties: 0,
       revivePenalties: 0,
-      autoNotesPenalty: 0,
       correctCount: 0,
       correctStreak: 0,
       maxStreak: 0,
@@ -344,12 +490,15 @@ const Game = (() => {
       fastFillMode: defaultFastFill,
       fastFillDigit: null,
       conflictCells: null,
+      hintOverlay: null,
       hintExplanation: null,
+      hintedCell: null,
       isFinished: false,
       isPaused: false,
       isDaily: false,
       dailyDateStr: null,
-      dailyDate: null
+      dailyDate: null,
+      isTutorial: false
     };
     save();
     startTimer();
@@ -357,9 +506,12 @@ const Game = (() => {
   }
 
   function startFromPuzzle(puzzle, solution, difficulty, options = {}) {
-    const hadActive = (state !== null && !state.isFinished) ||
-      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
-    if (hadActive) {
+    const hadActiveReal = state !== null && !state.isFinished && !state.isTutorial;
+    const hadSaved = typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame();
+    if (state && state.isTutorial) {
+      state = null;
+    }
+    if (hadActiveReal || hadSaved) {
       _notifyLossOrAbandon();
     }
     _clearTransientTimers();
@@ -378,16 +530,16 @@ const Game = (() => {
       fixed: givenArr,
       mistakes: 0,
       reviveCount: 0,
-      hints: 3,
+      hints: FREE_HINTS_COUNT[difficulty] || 3,
       hintsUsed: 0,
       hintsBought: 0,
+      rawScore: 0,
       score: 0,
       baseScore: 0,
       perfectBonus: 0,
       hintPenalties: 0,
       wrongPenalties: 0,
       revivePenalties: 0,
-      autoNotesPenalty: 0,
       correctCount: 0,
       correctStreak: 0,
       maxStreak: 0,
@@ -405,16 +557,99 @@ const Game = (() => {
       fastFillMode: defaultFastFill,
       fastFillDigit: null,
       conflictCells: null,
+      hintOverlay: null,
       hintExplanation: null,
+      hintedCell: null,
       isFinished: false,
       isPaused: false,
       isDaily: !!options.isDaily,
       dailyDateStr: resolvedDailyDate,
-      dailyDate: resolvedDailyDate
+      dailyDate: resolvedDailyDate,
+      isTutorial: false
     };
     save();
     startTimer();
     if (onUpdate) onUpdate(state);
+  }
+
+  function startTutorial(puzzle, solution) {
+    if (
+      !Array.isArray(puzzle) || puzzle.length !== 81 ||
+      !Array.isArray(solution) || solution.length !== 81
+    ) {
+      return false;
+    }
+    for (let i = 0; i < 81; i++) {
+      const pv = puzzle[i];
+      const sv = solution[i];
+      if (!Number.isInteger(pv) || pv < 0 || pv > 9) return false;
+      if (!Number.isInteger(sv) || sv < 1 || sv > 9) return false;
+      if (pv !== 0 && pv !== sv) return false;
+    }
+
+    stopTimer();
+    _clearTransientTimers();
+    lastHintTime = 0;
+
+    const givenArr = puzzle.map(v => v !== 0);
+    state = {
+      matchId: _createMatchId(),
+      puzzle: [...puzzle],
+      solution: [...solution],
+      current: [...puzzle],
+      notes: {},
+      given: givenArr,
+      fixed: givenArr,
+      mistakes: 0,
+      reviveCount: 0,
+      hints: 3,
+      hintsUsed: 0,
+      hintsBought: 0,
+      rawScore: 0,
+      score: 0,
+      baseScore: 0,
+      perfectBonus: 0,
+      hintPenalties: 0,
+      wrongPenalties: 0,
+      revivePenalties: 0,
+      correctCount: 0,
+      correctStreak: 0,
+      maxStreak: 0,
+      difficulty: 'easy',
+      timer: 0,
+      undoStack: [],
+      selectedCell: null,
+      notesMode: false,
+      notesPlaced: false,
+      undoUsed: false,
+      firstMoveMade: false,
+      fastFillAlwaysOn: false,
+      autoNotesMode: false,
+      autoNotesUsed: false,
+      fastFillMode: false,
+      fastFillDigit: null,
+      conflictCells: null,
+      hintOverlay: null,
+      hintExplanation: null,
+      hintedCell: null,
+      isFinished: false,
+      isPaused: false,
+      isDaily: false,
+      dailyDateStr: null,
+      dailyDate: null,
+      isTutorial: true
+    };
+    if (onUpdate) onUpdate(state);
+    return true;
+  }
+
+  function exitTutorial() {
+    if (!state || !state.isTutorial) return false;
+    stopTimer();
+    _clearTransientTimers();
+    lastHintTime = 0;
+    state = null;
+    return true;
   }
 
   function resume() {
@@ -441,8 +676,11 @@ const Game = (() => {
     const correctCount = Math.max(0, saved.correctCount ?? 0);
     const fastFillMode = saved.fastFillMode ?? false;
     const defaultFastFillAlwaysOn = correctCount === 0 ? true : !!fastFillMode;
+    const defaultFreeHints = FREE_HINTS_COUNT[saved.difficulty] || 3;
+    const rawScore = Number.isFinite(saved.rawScore) ? saved.rawScore : Math.max(0, saved.score ?? 0);
+    const { autoNotesPenalty: _legacyAutoNotesPenalty, ...cleanSaved } = saved;
     state = {
-      ...saved,
+      ...cleanSaved,
       matchId: saved.matchId || _createMatchId(),
       puzzle: puzzleArr,
       solution: [...saved.solution],
@@ -452,9 +690,10 @@ const Game = (() => {
       given: givenArr,
       fixed: givenArr,
       mistakes: Math.max(0, saved.mistakes ?? 0),
-      score: Math.max(0, saved.score ?? 0),
+      rawScore,
+      score: Math.max(0, rawScore),
       timer: Math.max(0, saved.timer ?? 0),
-      hints: Math.max(0, saved.hints ?? 3),
+      hints: Math.max(0, saved.hints ?? defaultFreeHints),
       reviveCount: Math.max(0, saved.reviveCount ?? 0),
       hintsUsed: Math.max(0, saved.hintsUsed ?? 0),
       hintsBought: Math.max(0, saved.hintsBought ?? 0),
@@ -463,7 +702,6 @@ const Game = (() => {
       hintPenalties: Math.max(0, saved.hintPenalties ?? 0),
       wrongPenalties: Math.max(0, saved.wrongPenalties ?? 0),
       revivePenalties: Math.max(0, saved.revivePenalties ?? 0),
-      autoNotesPenalty: Math.max(0, saved.autoNotesPenalty ?? 0),
       notesPlaced: saved.notesPlaced ?? false,
       undoUsed: saved.undoUsed ?? false,
       firstMoveMade: saved.firstMoveMade ?? false,
@@ -477,11 +715,14 @@ const Game = (() => {
       fastFillMode,
       fastFillDigit: saved.fastFillDigit ?? null,
       conflictCells: null,
+      hintOverlay: null,
       hintExplanation: null,
+      hintedCell: null,
       isDaily: saved.isDaily ?? false,
       dailyDateStr: resumedDailyDate,
       dailyDate: resumedDailyDate,
-      isPaused: false
+      isPaused: false,
+      isTutorial: false
     };
     if ((state.mistakes || 0) >= 3) {
       state.isPaused = true;
@@ -500,7 +741,7 @@ const Game = (() => {
   }
 
   function selectCell(row, col) {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 8 || col < 0 || col > 8) return;
 
     const i = idx(row, col);
@@ -563,8 +804,17 @@ const Game = (() => {
     if (onUpdate) onUpdate(state);
   }
 
+  function moveSelection(row, col) {
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
+    if (typeof row !== 'number' || typeof col !== 'number' || !Number.isFinite(row) || !Number.isFinite(col)) return;
+    const nextRow = Math.max(0, Math.min(8, Math.trunc(row)));
+    const nextCol = Math.max(0, Math.min(8, Math.trunc(col)));
+    state.selectedCell = { row: nextRow, col: nextCol };
+    if (onUpdate) onUpdate(state);
+  }
+
   function placeNumber(num) {
-    if (!state || !state.selectedCell || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || !state.selectedCell || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     if (!Number.isInteger(num) || num < 1 || num > 9) return;
     if (getRemaining(num) === 0) return;
     const { row, col } = state.selectedCell;
@@ -579,7 +829,7 @@ const Game = (() => {
   }
 
   function _placeNote(row, col, num) {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     const i = idx(row, col);
     if (state.given[i]) return;
     // Can't add notes to a cell that already has a value
@@ -604,23 +854,33 @@ const Game = (() => {
     }
 
     // Adding note: verify collision against existing placed numbers in row, col, and 3x3 block using Set
+    const highlightMistakes = (typeof Storage === 'undefined' || !Storage.getSettings)
+      ? true
+      : (Storage.getSettings().highlightMistakes !== false);
+    const isBlockingPeer = (ci) => {
+      if (state.current[ci] !== num) return false;
+      if (highlightMistakes && !state.given[ci] && state.current[ci] !== state.solution[ci]) {
+        return false;
+      }
+      return true;
+    };
     const conflictSet = new Set();
     // Check row
     for (let c = 0; c < 9; c++) {
       const ci = idx(row, c);
-      if (state.current[ci] === num) conflictSet.add(ci);
+      if (isBlockingPeer(ci)) conflictSet.add(ci);
     }
     // Check col
     for (let r = 0; r < 9; r++) {
       const ci = idx(r, col);
-      if (state.current[ci] === num) conflictSet.add(ci);
+      if (isBlockingPeer(ci)) conflictSet.add(ci);
     }
     // Check 3x3 box
     const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
     for (let r = br; r < br + 3; r++) {
       for (let c = bc; c < bc + 3; c++) {
         const ci = idx(r, c);
-        if (state.current[ci] === num) conflictSet.add(ci);
+        if (isBlockingPeer(ci)) conflictSet.add(ci);
       }
     }
 
@@ -650,10 +910,9 @@ const Game = (() => {
   }
 
   function _placeValue(row, col, num) {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     const i = idx(row, col);
     if (state.given[i]) return;
-    state.hintExplanation = null;
     const oldValue = state.current[i];
     const key = `${row},${col}`;
     const oldNotes = state.notes[key] ? [...state.notes[key]] : [];
@@ -672,6 +931,7 @@ const Game = (() => {
       return;
     }
 
+    _clearHintOverlayState();
     if (!state.fastFillMode) state.fastFillAlwaysOn = false;
     state.firstMoveMade = true;
 
@@ -685,9 +945,10 @@ const Game = (() => {
       state.correctStreak = 0;
       state.mistakes++;
 
-      // Penalty per mistake turn (Easy: -5, Medium: -7, Hard: -10)
+      // Penalty per mistake turn (supports signed rawScore debt)
       const penalty = getWrongPenalty(state.difficulty);
-      state.score = Math.max(0, state.score - penalty);
+      state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) - penalty;
+      _syncDisplayScore();
       state.wrongPenalties = (state.wrongPenalties || 0) + penalty;
 
       pushUndo({
@@ -704,8 +965,8 @@ const Game = (() => {
       if (typeof Sound !== 'undefined' && Sound.playError) Sound.playError();
       if (onUpdate) onUpdate(state);
 
-      // Check 3 mistakes limit
-      if (state.mistakes >= 3) {
+      // Check 3 mistakes limit (real matches only; tutorial sandbox never locks on mistakes)
+      if (!state.isTutorial && state.mistakes >= 3) {
         stopTimer();
         state.isPaused = true;
         if (onThreeMistakes) {
@@ -728,22 +989,29 @@ const Game = (() => {
     const pointsEarned = Math.round(basePts * streakMult);
 
     state.baseScore = (state.baseScore || 0) + basePts;
-    state.score = (state.score || 0) + pointsEarned;
+    state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) + pointsEarned;
+    _syncDisplayScore();
 
     // Automatically remove number from related notes in row, column, and box when enabled
+    let clearedPeerCells = [];
     if (typeof Storage === 'undefined' || !Storage.getSettings || Storage.getSettings().autoClearNotes !== false) {
-      removeRelatedNotes(row, col, num);
+      clearedPeerCells = removeRelatedNotes(row, col, num);
     }
 
-    pushUndo({
+    const undoEntry = {
       type: 'value',
       row, col,
       oldValue, oldNotes,
+      placedValue: num,
       error: false,
       prevCorrectStreak,
       pointsEarned,
       basePts
-    });
+    };
+    if (clearedPeerCells.length > 0) {
+      undoEntry.clearedPeerCells = clearedPeerCells;
+    }
+    pushUndo(undoEntry);
     save();
 
     if (checkComplete()) {
@@ -769,13 +1037,18 @@ const Game = (() => {
   }
 
   function undo() {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     if (!Array.isArray(state.undoStack) || state.undoStack.length === 0) return;
 
     let action = null;
     while (state.undoStack.length > 0) {
       const candidate = state.undoStack.pop();
-      if (!candidate || !Number.isInteger(candidate.row) || !Number.isInteger(candidate.col)) continue;
+      if (!candidate) continue;
+      if (candidate.type === 'notes_batch') {
+        action = candidate;
+        break;
+      }
+      if (!Number.isInteger(candidate.row) || !Number.isInteger(candidate.col)) continue;
       const ci = idx(candidate.row, candidate.col);
       // Never undo a given or permanent hinted cell
       if (state.given && state.given[ci]) continue;
@@ -788,42 +1061,84 @@ const Game = (() => {
       return;
     }
 
-    state.hintExplanation = null;
+    _clearHintOverlayState();
     state.undoUsed = true;
-    const key = `${action.row},${action.col}`;
-    const safeOldNotes = Array.isArray(action.oldNotes) ? [...action.oldNotes] : [];
 
-    if (action.type === 'value') {
-      const i = idx(action.row, action.col);
-      // If it was an error: DO NOT refund mistake count, DO NOT refund mistake penalty!
-      // The mistakes counter stays (e.g. 2/3 remains 2/3).
-      // Only reset cell value to empty/oldValue and restore notes.
-      if (action.error) {
-        // state.mistakes and score penalty are IRREVERSIBLE
-      } else {
-        // If undoing a correct placement: deduct earned points to prevent score exploit
-        const pts = action.pointsEarned !== undefined ? action.pointsEarned : SCORE_PER_CELL[state.difficulty];
-        const basePts = action.basePts !== undefined ? action.basePts : SCORE_PER_CELL[state.difficulty];
-        state.score = Math.max(0, state.score - pts);
-        state.baseScore = Math.max(0, (state.baseScore || 0) - basePts);
-        state.correctCount = Math.max(0, (state.correctCount || 0) - 1);
+    if (action.type === 'notes_batch') {
+      state.notes = _decodeNotesSnapshot(action.notesMask);
+      state.autoNotesMode = Boolean(action.prevAutoNotesMode);
+      // NEVER revert state.autoNotesUsed (x1.50 speed cap remains permanently enforced)
+    } else {
+      const key = `${action.row},${action.col}`;
+      const safeOldNotes = Array.isArray(action.oldNotes) ? [...action.oldNotes] : [];
+
+      if (action.type === 'value') {
+        const i = idx(action.row, action.col);
+        // If it was an error: DO NOT refund mistake count, DO NOT refund mistake penalty!
+        // The mistakes counter stays (e.g. 2/3 remains 2/3).
+        // Only reset cell value to empty/oldValue and restore notes.
+        if (action.error) {
+          // state.mistakes and score penalty are IRREVERSIBLE
+        } else {
+          // If undoing a correct placement: subtract directly from rawScore (can go negative!)
+          const pts = action.pointsEarned !== undefined ? action.pointsEarned : SCORE_PER_CELL[state.difficulty];
+          const basePts = action.basePts !== undefined ? action.basePts : SCORE_PER_CELL[state.difficulty];
+          state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) - pts;
+          _syncDisplayScore();
+          state.baseScore = Math.max(0, (state.baseScore || 0) - basePts);
+          state.correctCount = Math.max(0, (state.correctCount || 0) - 1);
+        }
+        // Reset streak to 0
+        state.correctStreak = 0;
+        state.current[i] = action.oldValue;
+        state.notes[key] = safeOldNotes;
+
+        if (Array.isArray(action.clearedPeerCells) && action.clearedPeerCells.length > 0) {
+          const digit = Number.isInteger(action.placedValue) ? action.placedValue : 0;
+          if (digit >= 1 && digit <= 9) {
+            const cleanBoard = _buildCleanBoard();
+            for (let k = 0; k < action.clearedPeerCells.length; k++) {
+              const peerIdx = action.clearedPeerCells[k];
+              if (!Number.isInteger(peerIdx) || peerIdx < 0 || peerIdx >= 81) continue;
+              if (state.current[peerIdx] !== 0 || (state.given && state.given[peerIdx])) continue;
+              const pr = Math.floor(peerIdx / 9);
+              const pc = peerIdx % 9;
+              if (_hasCleanBoardConflict(cleanBoard, pr, pc, digit)) continue;
+              const peerKey = `${pr},${pc}`;
+              const curNotes = Array.isArray(state.notes[peerKey]) ? state.notes[peerKey] : [];
+              if (!curNotes.includes(digit)) {
+                curNotes.push(digit);
+                curNotes.sort((a, b) => a - b);
+                state.notes[peerKey] = curNotes;
+              }
+            }
+          }
+        }
+
+        if (
+          state.autoNotesMode === true &&
+          state.current[i] === 0 &&
+          (!Array.isArray(state.notes[key]) || state.notes[key].length === 0) &&
+          typeof SudokuEngine !== 'undefined' &&
+          SudokuEngine.getAllValidCandidates
+        ) {
+          state.notes[key] = SudokuEngine.getAllValidCandidates(_buildCleanBoard())[i];
+        }
+      } else if (action.type === 'note') {
+        state.notes[key] = safeOldNotes;
+      } else if (action.type === 'erase') {
+        const i = idx(action.row, action.col);
+        state.current[i] = action.oldValue;
+        state.notes[key] = safeOldNotes;
+        if (action.wasCorrect) {
+          const restorePts = action.deductedScore || SCORE_PER_CELL[state.difficulty];
+          state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) + restorePts;
+          _syncDisplayScore();
+          state.baseScore = (state.baseScore || 0) + (action.deductedBase || SCORE_PER_CELL[state.difficulty]);
+          state.correctCount = (state.correctCount || 0) + 1;
+        }
+        state.correctStreak = 0;
       }
-      // Reset streak to 0
-      state.correctStreak = 0;
-      state.current[i] = action.oldValue;
-      state.notes[key] = safeOldNotes;
-    } else if (action.type === 'note') {
-      state.notes[key] = safeOldNotes;
-    } else if (action.type === 'erase') {
-      const i = idx(action.row, action.col);
-      state.current[i] = action.oldValue;
-      state.notes[key] = safeOldNotes;
-      if (action.wasCorrect) {
-        state.score += action.deductedScore || SCORE_PER_CELL[state.difficulty];
-        state.baseScore = (state.baseScore || 0) + (action.deductedBase || SCORE_PER_CELL[state.difficulty]);
-        state.correctCount = (state.correctCount || 0) + 1;
-      }
-      state.correctStreak = 0;
     }
 
     save();
@@ -832,7 +1147,7 @@ const Game = (() => {
   }
 
   function erase() {
-    if (!state || !state.selectedCell || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return false;
+    if (!state || !state.selectedCell || state.isFinished || state.isPaused || _isMistakeLocked()) return false;
     const { row, col } = state.selectedCell;
     const i = idx(row, col);
     if ((state.given && state.given[i]) || (state.fixed && state.fixed[i])) return false;
@@ -848,6 +1163,15 @@ const Game = (() => {
       // Only erase wrong placements
       state.current[i] = 0;
       state.notes[key] = [];
+      if (
+        state.autoNotesMode === true &&
+        state.current[i] === 0 &&
+        state.notes[key].length === 0 &&
+        typeof SudokuEngine !== 'undefined' &&
+        SudokuEngine.getAllValidCandidates
+      ) {
+        state.notes[key] = SudokuEngine.getAllValidCandidates(_buildCleanBoard())[i];
+      }
       pushUndo({ type: 'erase', row, col, oldValue, oldNotes, wasCorrect: false, deductedScore: 0, deductedBase: 0 });
       save();
       if (typeof Sound !== 'undefined' && Sound.playErase) Sound.playErase();
@@ -866,14 +1190,14 @@ const Game = (() => {
   }
 
   function toggleNotes() {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     state.notesMode = !state.notesMode;
     save();
     if (onUpdate) onUpdate(state);
   }
 
   function toggleFastFill(digit) {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     state.fastFillMode = !state.fastFillMode;
     if (state.fastFillMode) {
       if (digit !== undefined && Number.isInteger(digit) && digit >= 1 && digit <= 9) {
@@ -899,7 +1223,7 @@ const Game = (() => {
   }
 
   function selectFastFillDigit(num) {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return;
     if (!Number.isInteger(num) || num < 1 || num > 9) return;
     if (!state.fastFillMode) {
       placeNumber(num);
@@ -929,7 +1253,10 @@ const Game = (() => {
         row: smartHint.row,
         col: smartHint.col,
         hintVal: smartHint.value,
+        hintOverlay: smartHint.hintOverlay || null,
         explanation: {
+          code: smartHint.code || null,
+          tier: smartHint.tier || 1,
           technique: smartHint.technique,
           reasonVi: smartHint.reasonVi,
           reasonEn: smartHint.reasonEn
@@ -963,6 +1290,7 @@ const Game = (() => {
       row,
       col,
       hintVal,
+      hintOverlay: null,
       explanation: {
         technique: 'Direct Placement',
         reasonVi: `Điền số ${hintVal} vào ô hàng ${row + 1}, cột ${col + 1} (Direct Placement)`,
@@ -972,25 +1300,31 @@ const Game = (() => {
   }
 
   function _applyHint(isPurchased = false, precomputedTarget = null) {
-    if (!state || state.isFinished || (state.mistakes || 0) >= 3) return false;
+    if (!state || state.isFinished || _isMistakeLocked()) return false;
     if (!isPurchased && state.isPaused) return false;
 
     const target = precomputedTarget || _findHintTarget();
     if (!target) return false;
 
-    const { row, col, hintVal, explanation } = target;
+    _clearHintOverlayState();
+    const { row, col, hintVal, explanation, hintOverlay } = target;
     state.hintExplanation = explanation;
+    if (hintOverlay) {
+      hintOverlay.activeStep = 0;
+    }
+    state.hintOverlay = hintOverlay || null;
 
     const i = idx(row, col);
     const key = `${row},${col}`;
 
     if (!isPurchased) {
-      // Free hint: deduct in-match hint penalty
+      // Free hint: deduct in-match hint penalty (supports signed rawScore debt)
       const hintIdx = state.hintsUsed || 0;
       const penalty = getHintPenalty(state.difficulty, hintIdx);
       state.hintsUsed = hintIdx + 1;
       state.hints--;
-      state.score = Math.max(0, state.score - penalty);
+      state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) - penalty;
+      _syncDisplayScore();
       state.hintPenalties = (state.hintPenalties || 0) + penalty;
     } else {
       // Purchased via profile points: already paid permanent score, don't deduct match score
@@ -1012,7 +1346,7 @@ const Game = (() => {
 
     // Don't add to undo stack (hints are permanent)
     state.selectedCell = { row, col };
-    state.hintedCell = { row, col }; // For flash animation
+    state.hintedCell = { row, col };
 
     // Check completion BEFORE playing hint audio so playHint does not overlap playWin
     const willWin = checkComplete();
@@ -1030,22 +1364,53 @@ const Game = (() => {
     if (typeof Sound !== 'undefined' && Sound.playHint) Sound.playHint();
     if (onUpdate) onUpdate(state);
 
-    // Clear hinted cell marker after animation (guarded against finish or match switch)
-    if (hintTimer) clearTimeout(hintTimer);
-    const activeMatchId = state.matchId;
-    hintTimer = setTimeout(() => {
-      hintTimer = null;
-      if (state && !state.isFinished && state.matchId === activeMatchId) {
-        state.hintedCell = null;
-        if (onUpdate) onUpdate(state);
-      }
-    }, 900);
-
     return true;
   }
 
+  function clearHintOverlay() {
+    if (!state) return;
+    _clearHintOverlayState();
+    if (onUpdate) onUpdate(state);
+  }
+
+  function setHintStep(index) {
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return false;
+    const overlay = state.hintOverlay;
+    if (!overlay || !Array.isArray(overlay.steps) || overlay.steps.length === 0) return false;
+    if (typeof index !== 'number' || !Number.isFinite(index)) return false;
+
+    const maxIdx = overlay.steps.length - 1;
+    const currentIdx = Number.isInteger(overlay.activeStep)
+      ? Math.max(0, Math.min(maxIdx, overlay.activeStep))
+      : 0;
+    const nextIdx = Math.max(0, Math.min(maxIdx, Math.trunc(index)));
+
+    if (nextIdx === currentIdx) return false;
+
+    overlay.activeStep = nextIdx;
+    if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+    if (onUpdate) onUpdate(state);
+    return true;
+  }
+
+  function prevHintStep() {
+    if (!state || !state.hintOverlay || !Array.isArray(state.hintOverlay.steps) || state.hintOverlay.steps.length === 0) {
+      return false;
+    }
+    const cur = Number.isInteger(state.hintOverlay.activeStep) ? state.hintOverlay.activeStep : 0;
+    return setHintStep(cur - 1);
+  }
+
+  function nextHintStep() {
+    if (!state || !state.hintOverlay || !Array.isArray(state.hintOverlay.steps) || state.hintOverlay.steps.length === 0) {
+      return false;
+    }
+    const cur = Number.isInteger(state.hintOverlay.activeStep) ? state.hintOverlay.activeStep : 0;
+    return setHintStep(cur + 1);
+  }
+
   function useHint() {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3 || state.hints <= 0) return;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked() || state.hints <= 0) return;
     const now = Date.now();
     if (now - lastHintTime < 350) return;
     lastHintTime = now;
@@ -1060,7 +1425,7 @@ const Game = (() => {
   }
 
   function buyExtraHint() {
-    if (!state || state.isFinished || (state.mistakes || 0) >= 3) return false;
+    if (!state || state.isFinished || state.isTutorial || _isMistakeLocked()) return false;
     if (checkComplete()) return false;
     const target = _findHintTarget();
     if (!target) return false;
@@ -1083,8 +1448,8 @@ const Game = (() => {
 
   /* ---- auto notes (fast notes) ---- */
   function fillAllCandidates() {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3 || typeof SudokuEngine === 'undefined') return;
-    const validCands = SudokuEngine.getAllValidCandidates(state.current);
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked() || typeof SudokuEngine === 'undefined') return;
+    const validCands = SudokuEngine.getAllValidCandidates(_buildCleanBoard());
     for (let i = 0; i < 81; i++) {
       if (state.current[i] === 0) {
         const r = Math.floor(i / 9), c = i % 9;
@@ -1094,15 +1459,37 @@ const Game = (() => {
   }
 
   function toggleAutoNotes() {
-    if (!state || state.isFinished || state.isPaused || (state.mistakes || 0) >= 3) return null;
+    if (!state || state.isFinished || state.isPaused || _isMistakeLocked()) return null;
+
+    const prevAutoNotesMode = Boolean(state.autoNotesMode);
+    const notesMask = _encodeNotesSnapshot(state.notes);
+    if (Array.isArray(state.undoStack)) {
+      let batchCount = 0;
+      for (let k = 0; k < state.undoStack.length; k++) {
+        if (state.undoStack[k] && state.undoStack[k].type === 'notes_batch') {
+          batchCount++;
+        }
+      }
+      while (batchCount >= MAX_NOTES_BATCH_UNDO) {
+        const oldestIdx = state.undoStack.findIndex(entry => entry && entry.type === 'notes_batch');
+        if (oldestIdx < 0) break;
+        state.undoStack.splice(oldestIdx, 1);
+        batchCount--;
+      }
+    }
+    pushUndo({
+      type: 'notes_batch',
+      prevAutoNotesMode,
+      notesMask
+    });
+
     state.autoNotesMode = !state.autoNotesMode;
 
-    let penaltyJustApplied = 0;
+    let capJustApplied = false;
     if (state.autoNotesMode) {
       if (!state.autoNotesUsed) {
         state.autoNotesUsed = true;
-        state.autoNotesPenalty = AUTO_NOTES_COST[state.difficulty] || 100;
-        penaltyJustApplied = state.autoNotesPenalty;
+        capJustApplied = true;
       }
       fillAllCandidates();
     } else {
@@ -1116,8 +1503,8 @@ const Game = (() => {
 
     return {
       mode: state.autoNotesMode,
-      penaltyJustApplied,
-      totalPenalty: state.autoNotesPenalty
+      capJustApplied,
+      speedCap: AUTO_NOTES_SPEED_CAP
     };
   }
 
@@ -1131,15 +1518,16 @@ const Game = (() => {
 
   function canRevive() {
     if (!state) return false;
-    return (state.score || 0) >= getReviveCost();
+    return (state.rawScore ?? 0) >= getReviveCost();
   }
 
   function revive() {
     if (!state || state.isFinished || (state.mistakes || 0) < 3) return false;
     const cost = getReviveCost();
-    if ((state.score || 0) < cost) return false;
+    if ((state.rawScore ?? 0) < cost) return false;
 
-    state.score = Math.max(0, state.score - cost);
+    state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) - cost;
+    _syncDisplayScore();
     state.revivePenalties = (state.revivePenalties || 0) + cost;
     state.reviveCount = (state.reviveCount || 0) + 1;
     state.mistakes = 2; // Reduced from 3/3 to 2/3!
@@ -1169,10 +1557,20 @@ const Game = (() => {
 
   function giveUpFromMistakes() {
     if (!state || state.isFinished) return;
+    if (state.isTutorial) {
+      state.isFinished = true;
+      state.isPaused = false;
+      stopTimer();
+      _clearTransientTimers();
+      _clearHintOverlayState();
+      if (onUpdate) onUpdate(state);
+      return;
+    }
     state.isFinished = true;
     state.isPaused = false;
     stopTimer();
     _clearTransientTimers();
+    _clearHintOverlayState();
     const breakdown = getScoreBreakdown(state);
     Storage.recordGameResult(state.difficulty, false, state.timer, state.mistakes, breakdown.finalScore);
     if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
@@ -1192,13 +1590,22 @@ const Game = (() => {
 
   function modifyScore(delta) {
     if (!state || state.isFinished || !Number.isFinite(delta)) return;
-    state.score = Math.max(0, (state.score || 0) + delta);
+    state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) + delta;
+    _syncDisplayScore();
     save();
     if (onUpdate) onUpdate(state);
   }
 
+  function pause() {
+    if (!state || state.isFinished || state.isTutorial || state.isPaused || _isMistakeLocked()) return false;
+    state.isPaused = true;
+    save();
+    if (onUpdate) onUpdate(state);
+    return true;
+  }
+
   function togglePause() {
-    if (!state || state.isFinished || (state.mistakes || 0) >= 3) return;
+    if (!state || state.isFinished || state.isTutorial || _isMistakeLocked()) return;
     state.isPaused = !state.isPaused;
     save();
     if (onUpdate) onUpdate(state);
@@ -1206,10 +1613,20 @@ const Game = (() => {
 
   function giveUp() {
     if (!state || state.isFinished) return;
+    if (state.isTutorial) {
+      state.isFinished = true;
+      state.isPaused = false;
+      stopTimer();
+      _clearTransientTimers();
+      _clearHintOverlayState();
+      if (onUpdate) onUpdate(state);
+      return;
+    }
     state.isFinished = true;
     state.isPaused = false;
     stopTimer();
     _clearTransientTimers();
+    _clearHintOverlayState();
     const breakdown = getScoreBreakdown(state);
     Storage.recordGameResult(state.difficulty, false, state.timer, state.mistakes, breakdown.finalScore);
     if (state.isDaily && state.dailyDateStr && typeof Storage.saveDailyResult === 'function') {
@@ -1228,9 +1645,12 @@ const Game = (() => {
   }
 
   function abandonSaved() {
-    const hadActive = (state !== null && !state.isFinished) ||
-      (typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame());
-    if (hadActive) {
+    const hadActiveReal = state !== null && !state.isFinished && !state.isTutorial;
+    const hadSaved = typeof Storage !== 'undefined' && typeof Storage.hasActiveGame === 'function' && Storage.hasActiveGame();
+    if (state && state.isTutorial) {
+      state = null;
+    }
+    if (hadActiveReal || hadSaved) {
       _notifyLossOrAbandon();
     }
     _clearTransientTimers();
@@ -1241,7 +1661,9 @@ const Game = (() => {
 
   function destroy() {
     _clearTransientTimers();
-    save();
+    if (state && !state.isTutorial) {
+      save();
+    }
     stopTimer();
     state = null;
   }
@@ -1256,18 +1678,24 @@ const Game = (() => {
   }
 
   return {
-    start, startFromPuzzle, resume, selectCell, placeNumber,
+    start, startFromPuzzle, startTutorial, exitTutorial, resume, selectCell, moveSelection, placeNumber,
     undo, erase, toggleNotes, toggleAutoNotes, fillAllCandidates, toggleFastFill, selectFastFillDigit,
-    useHint, buyExtraHint, getHintPermanentCost,
+    useHint, buyExtraHint, getHintPermanentCost, clearHintOverlay,
+    prevHintStep, nextHintStep, setHintStep,
     getReviveCost, canRevive, revive, giveUpFromMistakes, modifyScore,
-    togglePause, giveUp, abandonSaved, destroy,
+    save, pause, togglePause, giveUp, abandonSaved, destroy,
     startTimer, stopTimer,
     getState, isActive, setCallbacks,
     getRemaining, formatTime,
     getStreakMultiplier, getTimeMultiplier, getScoreBreakdown,
     getHintPenalty, getWrongPenalty,
-    HINT_PENALTIES, MISTAKE_PENALTIES, REVIVE_BASE_COST, HINT_PERMANENT_COST, AUTO_NOTES_COST,
+    FREE_HINTS_COUNT, HINT_PENALTIES, MISTAKE_PENALTIES, REVIVE_BASE_COST, HINT_PERMANENT_COST,
+    TIME_MULTIPLIER_CONFIG, AUTO_NOTES_SPEED_CAP,
     DIFF_LABELS, SCORE_PER_CELL, PERFECT_BONUS, idx
   };
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Game;
+}
 

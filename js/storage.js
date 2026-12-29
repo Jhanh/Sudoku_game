@@ -11,12 +11,15 @@ const Storage = (() => {
     THEME: 'sudoku_theme',
     SETTINGS: 'sudoku_gameplay_settings',
     DAILY: 'sudoku_daily',
-    ZODIAC_EASTER: 'sudoku_zodiac_easter'
+    ZODIAC_EASTER: 'sudoku_zodiac_easter',
+    ACHIEVEMENTS: 'sudoku_achievements'
   };
 
   // In-memory fallback if localStorage is blocked by browser security
   const memoryStore = {};
   let isLocalStorageAvailable = false;
+  let storageWriteFailed = false;
+  let fallbackEventFired = false;
 
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -29,8 +32,36 @@ const Storage = (() => {
     isLocalStorageAvailable = false;
   }
 
+  function _notifyStorageFallback(reason) {
+    if (fallbackEventFired) return;
+    fallbackEventFired = true;
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        if (typeof CustomEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('storagefallback', { detail: { reason } }));
+        } else {
+          window.dispatchEvent({ type: 'storagefallback', detail: { reason } });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function getStorageStatus() {
+    return {
+      available: isLocalStorageAvailable,
+      writeFailed: storageWriteFailed
+    };
+  }
+
   /* ---------- helpers ---------- */
-  const VALID_DIFFS = ['easy', 'medium', 'hard'];
+  const VALID_DIFFS = ['easy', 'medium', 'hard', 'expert', 'legend'];
+  const DIFF_UNLOCK_THRESHOLDS = {
+    easy: 0,
+    medium: 0,
+    hard: 5000,
+    expert: 15000,
+    legend: 40000
+  };
   const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
   function _isPlainObject(val) {
@@ -49,11 +80,20 @@ const Storage = (() => {
     if (!Array.isArray(g.solution) || g.solution.length !== 81) return false;
     const validCell = v => Number.isInteger(v) && v >= 0 && v <= 9;
     const validSol = v => Number.isInteger(v) && v >= 1 && v <= 9;
+    if (g.rawScore !== undefined && (typeof g.rawScore !== 'number' || !Number.isFinite(g.rawScore))) {
+      return false;
+    }
     return g.puzzle.every(validCell) && g.current.every(validCell) && g.solution.every(validSol);
   }
 
   function _get(key) {
     try {
+      if (
+        Object.prototype.hasOwnProperty.call(memoryStore, key) &&
+        (storageWriteFailed || !isLocalStorageAvailable || memoryStore[key] === null)
+      ) {
+        return memoryStore[key] === null ? null : JSON.parse(memoryStore[key]);
+      }
       if (isLocalStorageAvailable) {
         const val = window.localStorage.getItem(key);
         return val ? JSON.parse(val) : null;
@@ -65,25 +105,37 @@ const Storage = (() => {
   }
 
   function _set(key, val) {
+    let str;
     try {
-      const str = JSON.stringify(val);
-      if (isLocalStorageAvailable) {
+      str = JSON.stringify(val);
+    } catch (_) {
+      return;
+    }
+    memoryStore[key] = str;
+    if (isLocalStorageAvailable) {
+      try {
         window.localStorage.setItem(key, str);
+      } catch (e) {
+        storageWriteFailed = true;
+        _notifyStorageFallback('quota_or_blocked');
       }
-      memoryStore[key] = str;
-    } catch (e) {
-      try { memoryStore[key] = JSON.stringify(val); } catch (_) {}
     }
   }
 
   function _remove(key) {
-    try {
-      if (isLocalStorageAvailable) {
+    let removedFromLS = false;
+    if (isLocalStorageAvailable) {
+      try {
         window.localStorage.removeItem(key);
+        removedFromLS = true;
+      } catch (e) {
+        removedFromLS = false;
       }
+    }
+    if (removedFromLS && !storageWriteFailed) {
       delete memoryStore[key];
-    } catch (e) {
-      delete memoryStore[key];
+    } else {
+      memoryStore[key] = null;
     }
   }
 
@@ -97,7 +149,7 @@ const Storage = (() => {
   function hasActiveGame() {
     try {
       const g = loadGame();
-      return _isPlainObject(g) && !g.isFinished;
+      return _isValidGameState(g) && !g.isFinished;
     } catch (e) {
       return false;
     }
@@ -113,8 +165,30 @@ const Storage = (() => {
     name: 'Kỳ thủ Sudoku',
     totalPlayTime: 0,
     zodiac: 'default',
-    zodiacAuto: false
+    zodiacAuto: false,
+    unlockedDifficulties: ['easy', 'medium'],
+    onboardingCompleted: false
   };
+
+  function _hasPlayedAnyMatch(statsObj) {
+    const stats = statsObj || getStats();
+    for (const diff of VALID_DIFFS) {
+      if (stats[diff] && stats[diff].played > 0) return true;
+    }
+    return false;
+  }
+
+  function _sanitizeUnlockedDifficulties(raw) {
+    const set = new Set(['easy', 'medium']);
+    if (Array.isArray(raw)) {
+      raw.forEach(d => {
+        if (typeof d === 'string' && VALID_DIFFS.includes(d)) {
+          set.add(d);
+        }
+      });
+    }
+    return VALID_DIFFS.filter(d => set.has(d));
+  }
 
   function _sanitizeProfile(raw) {
     const src = _isPlainObject(raw) ? raw : {};
@@ -126,15 +200,65 @@ const Storage = (() => {
       zodiac: typeof src.zodiac === 'string' && VALID_ZODIACS.includes(src.zodiac)
         ? src.zodiac
         : 'default',
-      zodiacAuto: Boolean(src.zodiacAuto)
+      zodiacAuto: Boolean(src.zodiacAuto),
+      unlockedDifficulties: _sanitizeUnlockedDifficulties(src.unlockedDifficulties),
+      onboardingCompleted: typeof src.onboardingCompleted === 'boolean'
+        ? src.onboardingCompleted
+        : DEFAULT_PROFILE.onboardingCompleted
     };
   }
 
   function getProfile() {
     const raw = _get(KEYS.PROFILE);
-    return { ...DEFAULT_PROFILE, ...(_isPlainObject(raw) ? raw : {}) };
+    const profile = _sanitizeProfile(raw);
+    if ((!_isPlainObject(raw) || typeof raw.onboardingCompleted !== 'boolean') && _hasPlayedAnyMatch()) {
+      profile.onboardingCompleted = true;
+    }
+    return profile;
   }
-  function saveProfile(p) { _set(KEYS.PROFILE, p); }
+  function saveProfile(p) { _set(KEYS.PROFILE, _sanitizeProfile(p)); }
+
+  function isOnboardingCompleted() {
+    const raw = _get(KEYS.PROFILE);
+    if (_isPlainObject(raw) && typeof raw.onboardingCompleted === 'boolean') {
+      return raw.onboardingCompleted;
+    }
+    return _hasPlayedAnyMatch();
+  }
+
+  function setOnboardingCompleted(val) {
+    const p = getProfile();
+    p.onboardingCompleted = Boolean(val);
+    saveProfile(p);
+  }
+
+  function getUnlockedDifficulties() {
+    return [...getProfile().unlockedDifficulties];
+  }
+
+  function isDifficultyUnlocked(diff) {
+    return typeof diff === 'string' && VALID_DIFFS.includes(diff) && getUnlockedDifficulties().includes(diff);
+  }
+
+  function syncDifficultyUnlocks() {
+    const total = getTotalPermanentScore();
+    const profile = getProfile();
+    const set = new Set(_sanitizeUnlockedDifficulties(profile.unlockedDifficulties));
+    const newlyUnlocked = [];
+
+    VALID_DIFFS.forEach(d => {
+      if (!set.has(d) && total >= (DIFF_UNLOCK_THRESHOLDS[d] || 0)) {
+        set.add(d);
+        newlyUnlocked.push(d);
+      }
+    });
+
+    if (newlyUnlocked.length > 0) {
+      profile.unlockedDifficulties = VALID_DIFFS.filter(d => set.has(d));
+      saveProfile(profile);
+    }
+    return newlyUnlocked;
+  }
 
   function getZodiac() {
     const p = getProfile();
@@ -190,9 +314,6 @@ const Storage = (() => {
 
   function getStats() {
     const s = _get(KEYS.STATS);
-    if (!_isPlainObject(s)) {
-      return { easy: _defaultDiff(), medium: _defaultDiff(), hard: _defaultDiff() };
-    }
     return _sanitizeStats(s);
   }
 
@@ -200,7 +321,7 @@ const Storage = (() => {
 
   function recordGameResult(difficulty, won, time, mistakes, score = 0) {
     try {
-      if (!VALID_DIFFS.includes(difficulty)) return;
+      if (!VALID_DIFFS.includes(difficulty)) return { newlyUnlocked: [] };
       const safeTime = _nonNegInt(time);
       const safeScore = _nonNegInt(score);
       const stats = getStats();
@@ -225,15 +346,93 @@ const Storage = (() => {
       const p = getProfile();
       p.totalPlayTime = _nonNegInt(p.totalPlayTime) + safeTime;
       saveProfile(p);
+
+      const newlyUnlocked = syncDifficultyUnlocks();
+      return { newlyUnlocked };
     } catch (e) {
       console.warn('Could not record game result:', e);
+      return { newlyUnlocked: [] };
     }
+  }
+
+  /* ---------- Achievements Persistent Layer ---------- */
+  function _defaultAchievements() {
+    return {
+      unlocked: {},
+      counters: {},
+      bonusScore: 0,
+      spentBonusScore: 0
+    };
+  }
+
+  function _sanitizeAchievements(raw) {
+    const def = _defaultAchievements();
+    if (!_isPlainObject(raw)) return def;
+
+    const unlocked = {};
+    if (_isPlainObject(raw.unlocked)) {
+      Object.keys(raw.unlocked).forEach(k => {
+        if (FORBIDDEN_KEYS.has(k)) return;
+        const v = raw.unlocked[k];
+        if (v === true) {
+          unlocked[k] = true;
+        } else if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+          unlocked[k] = _nonNegInt(v);
+        }
+      });
+    }
+
+    const counters = {};
+    if (_isPlainObject(raw.counters)) {
+      Object.keys(raw.counters).forEach(k => {
+        if (FORBIDDEN_KEYS.has(k)) return;
+        const v = raw.counters[k];
+        if (_isPlainObject(v)) {
+          const nested = {};
+          Object.keys(v).forEach(nk => {
+            if (FORBIDDEN_KEYS.has(nk)) return;
+            nested[nk] = _nonNegInt(v[nk]);
+          });
+          counters[k] = nested;
+        } else {
+          counters[k] = _nonNegInt(v);
+        }
+      });
+    }
+
+    return {
+      unlocked,
+      counters,
+      bonusScore: _nonNegInt(raw.bonusScore),
+      spentBonusScore: _nonNegInt(raw.spentBonusScore)
+    };
+  }
+
+  function getAchievements() {
+    return _sanitizeAchievements(_get(KEYS.ACHIEVEMENTS));
+  }
+
+  function saveAchievements(data) {
+    const clean = _sanitizeAchievements(data);
+    _set(KEYS.ACHIEVEMENTS, clean);
+    return clean;
+  }
+
+  function resetAchievements() {
+    _remove(KEYS.ACHIEVEMENTS);
+    return _defaultAchievements();
   }
 
   /* ---------- Permanent Mastery Points (Hints & Ranks) ---------- */
   function getTotalPermanentScore() {
     const stats = getStats();
-    return (stats.easy?.totalScore || 0) + (stats.medium?.totalScore || 0) + (stats.hard?.totalScore || 0);
+    let total = 0;
+    VALID_DIFFS.forEach(d => {
+      total += (stats[d] && stats[d].totalScore) ? stats[d].totalScore : 0;
+    });
+    const ach = getAchievements();
+    total += Math.max(0, (ach.bonusScore || 0) - (ach.spentBonusScore || 0));
+    return total;
   }
 
   function deductPermanentScore(points) {
@@ -241,20 +440,32 @@ const Storage = (() => {
     if (!Number.isFinite(amount) || amount < 0) return false;
     if (amount === 0) return true;
     const stats = getStats();
-    const total = (stats.easy.totalScore || 0) + (stats.medium.totalScore || 0) + (stats.hard.totalScore || 0);
+    const ach = getAchievements();
+    let total = 0;
+    VALID_DIFFS.forEach(d => {
+      total += (stats[d] && stats[d].totalScore) ? stats[d].totalScore : 0;
+    });
+    total += Math.max(0, (ach.bonusScore || 0) - (ach.spentBonusScore || 0));
     if (total < amount) return false;
 
     let left = amount;
-    const diffs = ['hard', 'medium', 'easy'];
+    const diffs = ['legend', 'expert', 'hard', 'medium', 'easy'];
+    let statsChanged = false;
     for (const d of diffs) {
       if (stats[d] && stats[d].totalScore > 0) {
         const can = Math.min(stats[d].totalScore, left);
         stats[d].totalScore -= can;
         left -= can;
+        statsChanged = true;
         if (left <= 0) break;
       }
     }
-    saveStats(stats);
+    if (statsChanged) saveStats(stats);
+
+    if (left > 0) {
+      ach.spentBonusScore = _nonNegInt(ach.spentBonusScore) + left;
+      saveAchievements(ach);
+    }
     return true;
   }
 
@@ -292,7 +503,137 @@ const Storage = (() => {
     }
   }
 
-  /* ---------- Gameplay Helper Settings ---------- */
+  /* ---------- Gameplay Helper Settings & Keybindings ---------- */
+  const DEFAULT_KEYBINDINGS = Object.freeze({
+    moveUp: 'ArrowUp',
+    moveDown: 'ArrowDown',
+    moveLeft: 'ArrowLeft',
+    moveRight: 'ArrowRight',
+    notes: 'n',
+    autoNotes: 'a',
+    fastFill: 'f',
+    hint: 'h',
+    erase: 'Backspace',
+    undo: 'Ctrl+z',
+    pause: 'Space',
+    hintPrev: '[',
+    hintNext: ']'
+  });
+
+  const KEYBINDING_ACTIONS = Object.keys(DEFAULT_KEYBINDINGS);
+
+  const NAMED_KEY_MAP = {
+    arrowup: 'ArrowUp',
+    arrowdown: 'ArrowDown',
+    arrowleft: 'ArrowLeft',
+    arrowright: 'ArrowRight',
+    backspace: 'Backspace',
+    delete: 'Delete',
+    space: 'Space',
+    spacebar: 'Space',
+    home: 'Home',
+    end: 'End',
+    pageup: 'PageUp',
+    pagedown: 'PageDown',
+    f1: 'F1',
+    f2: 'F2',
+    f3: 'F3',
+    f4: 'F4',
+    f5: 'F5',
+    f6: 'F6',
+    f7: 'F7',
+    f8: 'F8',
+    f9: 'F9',
+    f10: 'F10',
+    f11: 'F11',
+    f12: 'F12'
+  };
+
+  const FORBIDDEN_KEY_NAMES = new Set([
+    'escape', 'esc', 'tab', 'enter', 'return',
+    'shift', 'control', 'ctrl', 'alt', 'meta', 'cmd', 'command', 'os',
+    'capslock', 'numlock', 'scrolllock', 'dead', 'process', 'unidentified'
+  ]);
+
+  const KEYBINDING_FALLBACK_POOL = [
+    ...KEYBINDING_ACTIONS.map(a => DEFAULT_KEYBINDINGS[a]),
+    'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p',
+    'g', 'j', 'k', 'l', 'z', 'x', 'c', 'v', 'b', 'm'
+  ];
+
+  function _normalizeSingleKey(raw) {
+    if (typeof raw !== 'string') return null;
+    if (raw === ' ') return 'Space';
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    if (FORBIDDEN_KEY_NAMES.has(lower)) return null;
+    if (Object.prototype.hasOwnProperty.call(NAMED_KEY_MAP, lower)) {
+      return NAMED_KEY_MAP[lower];
+    }
+    if (trimmed.length === 1) {
+      if (/^[0-9]$/.test(trimmed)) return null;
+      const code = trimmed.charCodeAt(0);
+      if (/\s/.test(trimmed) || code < 32 || code === 127) return null;
+      return trimmed.toLowerCase();
+    }
+    return null;
+  }
+
+  function _normalizeKeyToken(raw, allowCtrl = false) {
+    if (typeof raw !== 'string') return null;
+    if (raw === ' ') return 'Space';
+    const ctrlMatch = raw.match(/^\s*(?:ctrl|cmd|meta)\+(.+)$/i);
+    if (ctrlMatch) {
+      if (!allowCtrl) return null;
+      const base = _normalizeSingleKey(ctrlMatch[1]);
+      return base ? `Ctrl+${base}` : null;
+    }
+    return _normalizeSingleKey(raw);
+  }
+
+  function _sanitizeKeybindings(raw) {
+    const src = _isPlainObject(raw) ? raw : {};
+    const out = {};
+    const used = new Set();
+
+    // Pass 1: apply valid normalized bindings from raw (first wins on duplicate)
+    KEYBINDING_ACTIONS.forEach(action => {
+      if (!Object.prototype.hasOwnProperty.call(src, action)) return;
+      const token = _normalizeKeyToken(src[action], action === 'undo');
+      if (token && !used.has(token)) {
+        out[action] = token;
+        used.add(token);
+      }
+    });
+
+    // Pass 2: assign each remaining action its own default if unused
+    KEYBINDING_ACTIONS.forEach(action => {
+      if (out[action]) return;
+      const defToken = DEFAULT_KEYBINDINGS[action];
+      if (!used.has(defToken)) {
+        out[action] = defToken;
+        used.add(defToken);
+      }
+    });
+
+    // Pass 3: guarantee every remaining action gets a distinct valid fallback token
+    KEYBINDING_ACTIONS.forEach(action => {
+      if (out[action]) return;
+      const allowCtrl = action === 'undo';
+      for (let i = 0; i < KEYBINDING_FALLBACK_POOL.length; i++) {
+        const token = _normalizeKeyToken(KEYBINDING_FALLBACK_POOL[i], allowCtrl);
+        if (token && !used.has(token)) {
+          out[action] = token;
+          used.add(token);
+          break;
+        }
+      }
+    });
+
+    return out;
+  }
+
   const DEFAULT_SETTINGS = {
     autoClearNotes: true,
     highlightSame: true,
@@ -302,16 +643,28 @@ const Storage = (() => {
 
   function getSettings() {
     const s = _get(KEYS.SETTINGS);
-    return { ...DEFAULT_SETTINGS, ...(_isPlainObject(s) ? s : {}) };
+    const src = _isPlainObject(s) ? s : {};
+    return {
+      autoClearNotes: src.autoClearNotes !== false,
+      highlightSame: src.highlightSame !== false,
+      highlightMistakes: src.highlightMistakes !== false,
+      fastFillDefault: src.fastFillDefault === true,
+      keybindings: _sanitizeKeybindings(src.keybindings)
+    };
   }
 
   function saveSettings(s) {
     const src = _isPlainObject(s) ? s : {};
+    const existing = _get(KEYS.SETTINGS);
+    const kbSource = Object.prototype.hasOwnProperty.call(src, 'keybindings')
+      ? src.keybindings
+      : (_isPlainObject(existing) ? existing.keybindings : undefined);
     _set(KEYS.SETTINGS, {
       autoClearNotes: src.autoClearNotes !== false,
       highlightSame: src.highlightSame !== false,
       highlightMistakes: src.highlightMistakes !== false,
-      fastFillDefault: src.fastFillDefault === true
+      fastFillDefault: src.fastFillDefault === true,
+      keybindings: _sanitizeKeybindings(kbSource)
     });
   }
 
@@ -319,6 +672,22 @@ const Storage = (() => {
     const s = getSettings();
     s[key] = val;
     saveSettings(s);
+  }
+
+  function getKeybindings() {
+    return getSettings().keybindings;
+  }
+
+  function saveKeybindings(map) {
+    const clean = _sanitizeKeybindings(map);
+    const s = getSettings();
+    s.keybindings = clean;
+    saveSettings(s);
+    return { ...clean };
+  }
+
+  function resetKeybindings() {
+    return saveKeybindings(DEFAULT_KEYBINDINGS);
   }
 
   /* ---------- Reset All Data ---------- */
@@ -484,7 +853,7 @@ const Storage = (() => {
   function _defaultZodiacEaster() {
     return {
       unlocked: [],
-      ariesDaily: { date: null, streak: 0 },
+      ariesDaily: { date: null, streak: 0, lastToastStage: 0, pendingMidnightReset: false },
       seasonState: {},
       dailyActivity: {}
     };
@@ -510,6 +879,8 @@ const Storage = (() => {
       ? rawAries.date
       : null;
     const ariesStreak = Math.max(0, Math.floor(Number(rawAries.streak) || 0));
+    const ariesLastToastStage = _nonNegInt(rawAries.lastToastStage);
+    const ariesPendingMidnightReset = Boolean(rawAries.pendingMidnightReset);
 
     const seasonState = {};
     if (_isPlainObject(raw.seasonState)) {
@@ -557,7 +928,12 @@ const Storage = (() => {
 
     return {
       unlocked: [...unlockedSet],
-      ariesDaily: { date: ariesDate, streak: ariesStreak },
+      ariesDaily: {
+        date: ariesDate,
+        streak: ariesStreak,
+        lastToastStage: ariesLastToastStage,
+        pendingMidnightReset: ariesPendingMidnightReset
+      },
       seasonState,
       dailyActivity
     };
@@ -584,6 +960,7 @@ const Storage = (() => {
     _remove(KEYS.STATS);
     _remove(KEYS.DAILY);
     _remove(KEYS.ZODIAC_EASTER);
+    _remove(KEYS.ACHIEVEMENTS);
     try {
       if (isLocalStorageAvailable) {
         window.localStorage.removeItem(KEYS.GAME);
@@ -591,31 +968,350 @@ const Storage = (() => {
         window.localStorage.removeItem(KEYS.STATS);
         window.localStorage.removeItem(KEYS.DAILY);
         window.localStorage.removeItem(KEYS.ZODIAC_EASTER);
+        window.localStorage.removeItem(KEYS.ACHIEVEMENTS);
       }
     } catch (_) {}
   }
 
-  /* ---------- Export & Import Data (Transfer & Backup) ---------- */
+  /* ---------- Export & Import Data (Method B2 Compact Signed Backup v3.0) ---------- */
+  const BACKUP_VERSION = '3.0';
+  const BACKUP_STREAM_KEY = 'SW_PC_B2_V3#Porcelain!9x9';
+  const BACKUP_CHECKSUM_SALT = 'SudokuWebPC::B2::v3.0::IntegritySalt';
+  const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  function _utf8ToBytes(str) {
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(str);
+    }
+    if (typeof Buffer !== 'undefined') {
+      const buf = Buffer.from(str, 'utf8');
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let cp = str.charCodeAt(i);
+      if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < str.length) {
+        const lo = str.charCodeAt(i + 1);
+        if (lo >= 0xdc00 && lo <= 0xdfff) {
+          cp = ((cp - 0xd800) << 10) + (lo - 0xdc00) + 0x10000;
+          i++;
+        }
+      }
+      if (cp <= 0x7f) {
+        out.push(cp);
+      } else if (cp <= 0x7ff) {
+        out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+      } else if (cp <= 0xffff) {
+        out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      } else {
+        out.push(
+          0xf0 | (cp >> 18),
+          0x80 | ((cp >> 12) & 0x3f),
+          0x80 | ((cp >> 6) & 0x3f),
+          0x80 | (cp & 0x3f)
+        );
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function _bytesToUtf8(bytes) {
+    if (typeof TextDecoder === 'function') {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    }
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(bytes).toString('utf8');
+    }
+    let str = '';
+    let i = 0;
+    while (i < bytes.length) {
+      const b0 = bytes[i++];
+      if (b0 <= 0x7f) {
+        str += String.fromCharCode(b0);
+      } else if ((b0 & 0xe0) === 0xc0) {
+        if (i >= bytes.length) throw new Error('Invalid UTF-8');
+        const b1 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80) throw new Error('Invalid UTF-8');
+        const cp = ((b0 & 0x1f) << 6) | (b1 & 0x3f);
+        if (cp < 0x80) throw new Error('Invalid UTF-8');
+        str += String.fromCharCode(cp);
+      } else if ((b0 & 0xf0) === 0xe0) {
+        if (i + 1 >= bytes.length) throw new Error('Invalid UTF-8');
+        const b1 = bytes[i++];
+        const b2 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80) throw new Error('Invalid UTF-8');
+        const cp = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+        if (cp < 0x800 || (cp >= 0xd800 && cp <= 0xdfff)) throw new Error('Invalid UTF-8');
+        str += String.fromCharCode(cp);
+      } else if ((b0 & 0xf8) === 0xf0) {
+        if (i + 2 >= bytes.length) throw new Error('Invalid UTF-8');
+        const b1 = bytes[i++];
+        const b2 = bytes[i++];
+        const b3 = bytes[i++];
+        if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80 || (b3 & 0xc0) !== 0x80) {
+          throw new Error('Invalid UTF-8');
+        }
+        let cp = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+        if (cp < 0x10000 || cp > 0x10ffff) throw new Error('Invalid UTF-8');
+        cp -= 0x10000;
+        str += String.fromCharCode(0xd800 | (cp >> 10), 0xdc00 | (cp & 0x3ff));
+      } else {
+        throw new Error('Invalid UTF-8');
+      }
+    }
+    return str;
+  }
+
+  function _bytesToBase64(bytes) {
+    if (typeof btoa === 'function') {
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+        binary += String.fromCharCode.apply(null, chunk);
+      }
+      return btoa(binary);
+    }
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(bytes).toString('base64');
+    }
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      const has1 = i + 1 < bytes.length;
+      const has2 = i + 2 < bytes.length;
+      const b1 = has1 ? bytes[i + 1] : 0;
+      const b2 = has2 ? bytes[i + 2] : 0;
+      const triple = (b0 << 16) | (b1 << 8) | b2;
+      out += B64_ALPHABET[(triple >> 18) & 0x3f];
+      out += B64_ALPHABET[(triple >> 12) & 0x3f];
+      out += has1 ? B64_ALPHABET[(triple >> 6) & 0x3f] : '=';
+      out += has2 ? B64_ALPHABET[triple & 0x3f] : '=';
+    }
+    return out;
+  }
+
+  function _base64ToBytes(b64Str) {
+    if (typeof b64Str !== 'string' || !b64Str || b64Str.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(b64Str)) {
+      throw new Error('Invalid Base64 payload');
+    }
+    if (typeof atob === 'function') {
+      const binary = atob(b64Str);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+    if (typeof Buffer !== 'undefined') {
+      const buf = Buffer.from(b64Str, 'base64');
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    }
+    const pad = b64Str.endsWith('==') ? 2 : (b64Str.endsWith('=') ? 1 : 0);
+    const outLen = (b64Str.length / 4) * 3 - pad;
+    const out = new Uint8Array(outLen);
+    let o = 0;
+    for (let i = 0; i < b64Str.length; i += 4) {
+      const c0 = B64_ALPHABET.indexOf(b64Str[i]);
+      const c1 = B64_ALPHABET.indexOf(b64Str[i + 1]);
+      const c2 = b64Str[i + 2] === '=' ? 0 : B64_ALPHABET.indexOf(b64Str[i + 2]);
+      const c3 = b64Str[i + 3] === '=' ? 0 : B64_ALPHABET.indexOf(b64Str[i + 3]);
+      if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) throw new Error('Invalid Base64 payload');
+      const triple = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+      if (o < outLen) out[o++] = (triple >> 16) & 0xff;
+      if (o < outLen) out[o++] = (triple >> 8) & 0xff;
+      if (o < outLen) out[o++] = triple & 0xff;
+    }
+    return out;
+  }
+
+  function _xorTransform(bytes) {
+    const out = new Uint8Array(bytes.length);
+    let state = 0x9e3779b9;
+    for (let i = 0; i < BACKUP_STREAM_KEY.length; i++) {
+      state = Math.imul(state ^ BACKUP_STREAM_KEY.charCodeAt(i), 0x01000193) >>> 0;
+    }
+    for (let i = 0; i < bytes.length; i++) {
+      state ^= (state << 13) >>> 0;
+      state ^= (state >>> 17);
+      state ^= (state << 5) >>> 0;
+      state = (state + BACKUP_STREAM_KEY.charCodeAt(i % BACKUP_STREAM_KEY.length) + (i & 0xff)) >>> 0;
+      out[i] = bytes[i] ^ (state & 0xff);
+    }
+    return out;
+  }
+
+  function _encodePayload(jsonStr) {
+    const bytes = _utf8ToBytes(jsonStr);
+    const ciphered = _xorTransform(bytes);
+    return _bytesToBase64(ciphered);
+  }
+
+  function _decodePayload(b64Str) {
+    const ciphered = _base64ToBytes(b64Str);
+    const plainBytes = _xorTransform(ciphered);
+    return _bytesToUtf8(plainBytes);
+  }
+
+  function _computeChecksum(payloadStr) {
+    if (typeof payloadStr !== 'string') return '';
+    const input = `${BACKUP_CHECKSUM_SALT}|${payloadStr.length}|${payloadStr}|${BACKUP_CHECKSUM_SALT}`;
+    let h1 = 0x811c9dc5;
+    let h2 = (0xdeadbeef ^ payloadStr.length) >>> 0;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ ch, 0x85ebca6b) >>> 0;
+      h2 = ((h2 << 13) | (h2 >>> 19)) >>> 0;
+      h2 = (h2 + 0xe6546b64) >>> 0;
+    }
+    h1 ^= h1 >>> 16;
+    h1 = Math.imul(h1, 0x85ebca6b) >>> 0;
+    h1 ^= h1 >>> 13;
+    h1 = Math.imul(h1, 0xc2b2ae35) >>> 0;
+    h1 ^= h1 >>> 16;
+    h1 = h1 >>> 0;
+
+    h2 ^= h2 >>> 16;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    h2 ^= h2 >>> 13;
+    h2 = Math.imul(h2, 0xc2b2ae35) >>> 0;
+    h2 ^= h2 >>> 16;
+    h2 = h2 >>> 0;
+
+    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function _isNonNegIntField(val) {
+    return typeof val === 'number' && Number.isFinite(val) && val >= 0 && Math.floor(val) === val;
+  }
+
+  function _validateImportedData(data) {
+    if (!_isPlainObject(data)) {
+      return { valid: false, error: 'Invalid backup data structure' };
+    }
+
+    // Validate game state if present
+    if (data.game !== undefined && data.game !== null && !_isValidGameState(data.game)) {
+      return { valid: false, error: 'Invalid game state in backup' };
+    }
+
+    // Require at least one valid section
+    const hasValidGame = data.game === null || _isValidGameState(data.game);
+    const hasAnyValidKey =
+      _isPlainObject(data.stats) ||
+      _isPlainObject(data.profile) ||
+      hasValidGame ||
+      _isPlainObject(data.settings) ||
+      _isPlainObject(data.daily) ||
+      _isPlainObject(data.zodiacEaster) ||
+      _isPlainObject(data.achievements);
+    if (!hasAnyValidKey) {
+      return { valid: false, error: 'No valid game data found in backup' };
+    }
+
+    // Consistency validation for stats
+    if (data.stats !== undefined) {
+      if (!_isPlainObject(data.stats)) {
+        return { valid: false, error: 'Invalid stats section in backup' };
+      }
+      const statFields = [
+        'played', 'won', 'perfectWins', 'currentStreak', 'bestStreak',
+        'bestTime', 'totalWinTime', 'bestScore', 'totalScore'
+      ];
+      for (let i = 0; i < VALID_DIFFS.length; i++) {
+        const diff = VALID_DIFFS[i];
+        if (data.stats[diff] === undefined) continue;
+        const d = data.stats[diff];
+        if (!_isPlainObject(d)) {
+          return { valid: false, error: `Invalid stats entry for ${diff}` };
+        }
+        for (let j = 0; j < statFields.length; j++) {
+          const fk = statFields[j];
+          if (d[fk] !== undefined && !_isNonNegIntField(d[fk])) {
+            return { valid: false, error: `Invalid stat value ${diff}.${fk}` };
+          }
+        }
+        const played = d.played || 0;
+        const won = d.won || 0;
+        const perfectWins = d.perfectWins || 0;
+        const currentStreak = d.currentStreak || 0;
+        const bestStreak = d.bestStreak || 0;
+        const bestTime = d.bestTime || 0;
+        const totalWinTime = d.totalWinTime || 0;
+        const bestScore = d.bestScore || 0;
+        const totalScore = d.totalScore || 0;
+
+        if (won > played) {
+          return { valid: false, error: `Inconsistent stats for ${diff}: won exceeds played` };
+        }
+        if (perfectWins > won) {
+          return { valid: false, error: `Inconsistent stats for ${diff}: perfectWins exceeds won` };
+        }
+        if (currentStreak > bestStreak) {
+          return { valid: false, error: `Inconsistent stats for ${diff}: currentStreak exceeds bestStreak` };
+        }
+        if (bestStreak > won) {
+          return { valid: false, error: `Inconsistent stats for ${diff}: bestStreak exceeds won` };
+        }
+        if (won === 0 && (bestTime !== 0 || bestScore !== 0 || totalWinTime !== 0 || totalScore !== 0)) {
+          return { valid: false, error: `Inconsistent stats for ${diff}: win metrics present with zero wins` };
+        }
+      }
+    }
+
+    // Consistency validation for achievements
+    if (data.achievements !== undefined) {
+      if (!_isPlainObject(data.achievements)) {
+        return { valid: false, error: 'Invalid achievements section in backup' };
+      }
+      if (data.achievements.bonusScore !== undefined && !_isNonNegIntField(data.achievements.bonusScore)) {
+        return { valid: false, error: 'Invalid achievements.bonusScore' };
+      }
+      if (data.achievements.spentBonusScore !== undefined && !_isNonNegIntField(data.achievements.spentBonusScore)) {
+        return { valid: false, error: 'Invalid achievements.spentBonusScore' };
+      }
+      const bonusScore = data.achievements.bonusScore || 0;
+      const spentBonusScore = data.achievements.spentBonusScore || 0;
+      if (spentBonusScore > bonusScore) {
+        return { valid: false, error: 'Inconsistent achievements: spentBonusScore exceeds bonusScore' };
+      }
+    }
+
+    return { valid: true };
+  }
+
+  function serializeBackup() {
+    const rawData = {
+      game: loadGame(),
+      profile: getProfile(),
+      stats: getStats(),
+      daily: getAllDailyResults(),
+      zodiacEaster: getZodiacEaster(),
+      achievements: getAchievements(),
+      settings: getSettings(),
+      sound: isSoundEnabled(),
+      language: getLanguage(),
+      theme: getTheme()
+    };
+
+    const minified = JSON.stringify(rawData);
+    const payload = _encodePayload(minified);
+    const checksum = _computeChecksum(payload);
+    const envelope = {
+      app: 'Sudoku_Web_PC',
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      checksum,
+      payload
+    };
+    return JSON.stringify(envelope, null, 2);
+  }
+
   async function exportData() {
     try {
-      const payload = {
-        app: 'Sudoku_Web_PC',
-        version: '2.0',
-        exportedAt: new Date().toISOString(),
-        data: {
-          game: loadGame(),
-          profile: getProfile(),
-          stats: getStats(),
-          daily: getAllDailyResults(),
-          zodiacEaster: getZodiacEaster(),
-          settings: getSettings(),
-          sound: isSoundEnabled(),
-          language: getLanguage(),
-          theme: getTheme()
-        }
-      };
-
-      const jsonStr = JSON.stringify(payload, null, 2);
+      const jsonStr = serializeBackup();
       const now = new Date();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const fileName = `sudoku_backup_${dateStr}.json`;
@@ -664,138 +1360,145 @@ const Storage = (() => {
   function importData(rawContent) {
     try {
       if (typeof rawContent !== 'string' || !rawContent.trim()) {
-        throw new Error('Tệp trống hoặc không đúng định dạng');
+        return { success: false, code: 'invalid_format', error: 'Backup file is empty or malformed' };
       }
 
-      const parsed = JSON.parse(rawContent);
-
-      // Support either { app: 'Sudoku_Web_PC', data: { ... } } or raw data object { profile, stats, ... }
-      let payload = (parsed && (parsed.app === 'Sudoku_Web_PC' || parsed.exportedAt) && parsed.data)
-        ? parsed.data
-        : parsed;
-
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        throw new Error('Cấu trúc tệp sao lưu không hợp lệ');
+      let parsed;
+      try {
+        parsed = JSON.parse(rawContent);
+      } catch (_) {
+        return { success: false, code: 'invalid_format', error: 'Backup file is not valid JSON' };
       }
 
-      // Handle raw localStorage dump if applicable (parse all fields BEFORE writing)
-      if (payload.sudoku_stats || payload.sudoku_profile || payload.sudoku_zodiac_easter) {
-        const _parseMaybe = (val) => (typeof val === 'string' ? JSON.parse(val) : val);
-        const parsedDump = {};
-        if (payload.sudoku_profile !== undefined) parsedDump.profile = _parseMaybe(payload.sudoku_profile);
-        if (payload.sudoku_stats !== undefined) parsedDump.stats = _parseMaybe(payload.sudoku_stats);
-        if (payload.sudoku_gameplay_settings !== undefined) parsedDump.settings = _parseMaybe(payload.sudoku_gameplay_settings);
-        if (payload.sudoku_current_game !== undefined) parsedDump.game = _parseMaybe(payload.sudoku_current_game);
-        if (payload.sudoku_daily !== undefined) parsedDump.daily = _parseMaybe(payload.sudoku_daily);
-        if (payload.sudoku_zodiac_easter !== undefined) parsedDump.zodiacEaster = _parseMaybe(payload.sudoku_zodiac_easter);
-
-        if (_isPlainObject(parsedDump.profile)) {
-          saveProfile(_sanitizeProfile(parsedDump.profile));
-        }
-        if (_isPlainObject(parsedDump.stats)) {
-          saveStats(_sanitizeStats(parsedDump.stats));
-        }
-        if (_isPlainObject(parsedDump.settings)) {
-          saveSettings(parsedDump.settings);
-        }
-        if (_isValidGameState(parsedDump.game)) {
-          saveGame(parsedDump.game);
-        } else if (parsedDump.game === null) {
-          clearGame();
-        }
-        if (payload.sudoku_sound_enabled !== undefined) {
-          setSoundEnabled(payload.sudoku_sound_enabled === true || payload.sudoku_sound_enabled === 'true');
-        }
-        if (typeof payload.sudoku_language === 'string') {
-          const langVal = payload.sudoku_language.replace(/^"|"$/g, '');
-          setLanguage(langVal);
-        }
-        if (typeof payload.sudoku_theme === 'string') {
-          const themeVal = payload.sudoku_theme.replace(/^"|"$/g, '');
-          setTheme(themeVal);
-        }
-        if (_isPlainObject(parsedDump.daily)) {
-          _mergeImportedDaily(parsedDump.daily);
-        }
-        if (_isPlainObject(parsedDump.zodiacEaster)) {
-          saveZodiacEaster(parsedDump.zodiacEaster);
-        }
-        return { success: true };
+      // Strict Method B2 v3.0 envelope & signature enforcement
+      if (
+        !_isPlainObject(parsed) ||
+        parsed.app !== 'Sudoku_Web_PC' ||
+        parsed.version !== BACKUP_VERSION ||
+        typeof parsed.checksum !== 'string' ||
+        !/^[0-9a-f]{16}$/.test(parsed.checksum) ||
+        typeof parsed.payload !== 'string' ||
+        parsed.payload.length === 0
+      ) {
+        return {
+          success: false,
+          code: 'invalid_signature',
+          error: 'Backup signature mismatch or modified file'
+        };
       }
 
-      // Check standard keys (require at least one structurally valid section)
-      const hasValidGame = payload.game === null || _isValidGameState(payload.game);
-      const hasAnyValidKey =
-        _isPlainObject(payload.stats) ||
-        _isPlainObject(payload.profile) ||
-        hasValidGame ||
-        _isPlainObject(payload.settings) ||
-        _isPlainObject(payload.daily) ||
-        _isPlainObject(payload.zodiacEaster);
-      if (!hasAnyValidKey) {
-        throw new Error('Không tìm thấy dữ liệu game hợp lệ trong tệp');
+      const expectedChecksum = _computeChecksum(parsed.payload);
+      if (expectedChecksum !== parsed.checksum) {
+        return {
+          success: false,
+          code: 'invalid_signature',
+          error: 'Backup signature mismatch or modified file'
+        };
       }
 
-      // 1. Profile
-      if (_isPlainObject(payload.profile)) {
-        saveProfile(_sanitizeProfile(payload.profile));
+      let decodedStr;
+      try {
+        decodedStr = _decodePayload(parsed.payload);
+      } catch (_) {
+        return {
+          success: false,
+          code: 'invalid_signature',
+          error: 'Backup signature mismatch or modified file'
+        };
       }
 
-      // 2. Stats
-      if (_isPlainObject(payload.stats)) {
-        saveStats(_sanitizeStats(payload.stats));
+      let data;
+      try {
+        data = JSON.parse(decodedStr);
+      } catch (_) {
+        return { success: false, code: 'invalid_data', error: 'Decoded backup payload is not valid JSON' };
       }
 
-      // 3. Gameplay settings
-      if (_isPlainObject(payload.settings)) {
-        saveSettings(payload.settings);
+      // Run full consistency validation BEFORE mutating localStorage
+      const check = _validateImportedData(data);
+      if (!check.valid) {
+        return { success: false, code: 'invalid_data', error: check.error };
+      }
+
+      // Atomic write across all 10 storage keys after all checks pass
+      // 1. Stats
+      if (_isPlainObject(data.stats)) {
+        saveStats(_sanitizeStats(data.stats));
+      }
+
+      // 2. Profile
+      if (_isPlainObject(data.profile)) {
+        const cleanProfile = _sanitizeProfile(data.profile);
+        if (typeof data.profile.onboardingCompleted !== 'boolean' && _hasPlayedAnyMatch()) {
+          cleanProfile.onboardingCompleted = true;
+        }
+        saveProfile(cleanProfile);
+      }
+
+      // 3. Gameplay settings (including keybindings)
+      if (_isPlainObject(data.settings)) {
+        saveSettings({
+          ...data.settings,
+          keybindings: data.settings.keybindings
+        });
       }
 
       // 4. Sound
-      if (payload.sound !== undefined) {
-        setSoundEnabled(Boolean(payload.sound));
+      if (data.sound !== undefined) {
+        setSoundEnabled(Boolean(data.sound));
       }
 
       // 5. Language
-      if (payload.language === 'en' || payload.language === 'vi') {
-        setLanguage(payload.language);
+      if (data.language === 'en' || data.language === 'vi') {
+        setLanguage(data.language);
       }
 
       // 6. Theme
-      if (payload.theme === 'dark' || payload.theme === 'light') {
-        setTheme(payload.theme);
+      if (data.theme === 'dark' || data.theme === 'light') {
+        setTheme(data.theme);
       }
 
       // 7. Active game state
-      if (_isValidGameState(payload.game)) {
-        saveGame(payload.game);
-      } else if (payload.game === null) {
+      if (_isValidGameState(data.game)) {
+        saveGame(data.game);
+      } else if (data.game === null) {
         clearGame();
       }
 
       // 8. Daily Challenge records (Lifetime storage - preserves existing wins)
-      if (_isPlainObject(payload.daily)) {
-        _mergeImportedDaily(payload.daily);
+      if (_isPlainObject(data.daily)) {
+        _mergeImportedDaily(data.daily);
       }
 
       // 9. Zodiac Easter Egg progress
-      if (_isPlainObject(payload.zodiacEaster)) {
-        saveZodiacEaster(payload.zodiacEaster);
+      if (_isPlainObject(data.zodiacEaster)) {
+        saveZodiacEaster(data.zodiacEaster);
       }
 
+      // 10. Achievements progress
+      if (_isPlainObject(data.achievements)) {
+        saveAchievements(data.achievements);
+      }
+
+      syncDifficultyUnlocks();
       return { success: true };
     } catch (e) {
       console.warn('Import failed:', e);
-      return { success: false, error: e.message };
+      return { success: false, code: 'invalid_data', error: e.message };
     }
   }
 
   /* ---------- public API ---------- */
   return {
+    VALID_DIFFS, DIFF_UNLOCK_THRESHOLDS, DEFAULT_KEYBINDINGS,
+    getStorageStatus,
     saveGame, loadGame, clearGame, hasActiveGame,
     getProfile, saveProfile,
+    isOnboardingCompleted, setOnboardingCompleted,
+    getUnlockedDifficulties, isDifficultyUnlocked, syncDifficultyUnlocks,
     getZodiac, setZodiac, isZodiacAuto, setZodiacAuto,
     getZodiacEaster, saveZodiacEaster, resetZodiacEaster,
+    getAchievements, saveAchievements, resetAchievements,
     getStats, saveStats, recordGameResult,
     getTotalPermanentScore, deductPermanentScore,
     getDailyResult, saveDailyResult, getAllDailyResults, getDailyMonthSummary,
@@ -803,7 +1506,13 @@ const Storage = (() => {
     getLanguage, setLanguage,
     getTheme, setTheme,
     getSettings, saveSettings, updateSetting,
+    getKeybindings, saveKeybindings, resetKeybindings,
+    normalizeKeyToken: _normalizeKeyToken,
     resetAllData,
-    exportData, importData
+    serializeBackup, exportData, importData
   };
 })();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Storage;
+}
