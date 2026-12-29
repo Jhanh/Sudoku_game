@@ -63,10 +63,161 @@ const UIBoard = (() => {
     }
   }
 
+  function _resolveCellIndex(item) {
+    if (typeof item === 'number' && Number.isInteger(item) && item >= 0 && item < 81) return item;
+    if (item && typeof item === 'object') {
+      if (typeof item.index === 'number' && Number.isInteger(item.index) && item.index >= 0 && item.index < 81) {
+        return item.index;
+      }
+      if (typeof item.row === 'number' && typeof item.col === 'number') {
+        const idx = item.row * 9 + item.col;
+        if (idx >= 0 && idx < 81) return idx;
+      }
+    }
+    return -1;
+  }
+
+  function _addCellsToSet(list, targetSet) {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const idx = _resolveCellIndex(list[i]);
+      if (idx >= 0) targetSet.add(idx);
+    }
+  }
+
+  function _addDigitsToMap(cellList, digits, map) {
+    if (!Array.isArray(cellList) || !Array.isArray(digits) || digits.length === 0) return;
+    for (let i = 0; i < cellList.length; i++) {
+      const idx = _resolveCellIndex(cellList[i]);
+      if (idx < 0) continue;
+      let set = map.get(idx);
+      if (!set) {
+        set = new Set();
+        map.set(idx, set);
+      }
+      for (let j = 0; j < digits.length; j++) {
+        const d = Number(digits[j]);
+        if (d >= 1 && d <= 9) set.add(d);
+      }
+    }
+  }
+
+  function _extractColorGroups(cg, setA, setB) {
+    if (!cg || typeof cg !== 'object') return;
+    if (Array.isArray(cg)) {
+      if (Array.isArray(cg[0])) _addCellsToSet(cg[0], setA);
+      if (Array.isArray(cg[1])) _addCellsToSet(cg[1], setB);
+      return;
+    }
+    _addCellsToSet(cg.a || cg.A || cg.colorA || cg.groupA, setA);
+    _addCellsToSet(cg.b || cg.B || cg.colorB || cg.groupB, setB);
+  }
+
+  function _buildHintOverlayMaps(hintOverlay) {
+    const maps = {
+      targetIdx: -1,
+      isFinalStep: true,
+      primaryPattern: new Set(),
+      secondaryPattern: new Set(),
+      pivotCells: new Set(),
+      colorA: new Set(),
+      colorB: new Set(),
+      eliminatedByCell: new Map(),
+      patternDigitsByCell: new Map(),
+      displayCandidates: null
+    };
+    if (!hintOverlay) return maps;
+
+    maps.targetIdx = _resolveCellIndex(hintOverlay.targetCell);
+
+    const addElimList = (list) => {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item) continue;
+        const idx = _resolveCellIndex(item);
+        const digit = Number(item.digit ?? item.value);
+        if (idx >= 0 && digit >= 1 && digit <= 9) {
+          let set = maps.eliminatedByCell.get(idx);
+          if (!set) {
+            set = new Set();
+            maps.eliminatedByCell.set(idx, set);
+          }
+          set.add(digit);
+        }
+      }
+    };
+
+    const steps = Array.isArray(hintOverlay.steps) ? hintOverlay.steps : [];
+    if (steps.length > 0) {
+      const rawStep = Number.isInteger(hintOverlay.activeStep) ? hintOverlay.activeStep : 0;
+      const activeIdx = Math.max(0, Math.min(steps.length - 1, rawStep));
+      const step = steps[activeIdx] || null;
+      maps.isFinalStep = (activeIdx === steps.length - 1);
+
+      if (step) {
+        _addCellsToSet(step.patternCells, maps.primaryPattern);
+        _addCellsToSet(step.pivotCells, maps.pivotCells);
+        _extractColorGroups(step.colorGroups, maps.colorA, maps.colorB);
+        _addDigitsToMap(step.patternCells, step.digits, maps.patternDigitsByCell);
+        _addDigitsToMap(step.pivotCells, step.digits, maps.patternDigitsByCell);
+        if (step.colorGroups) {
+          _addDigitsToMap(step.colorGroups.a || step.colorGroups.A, step.digits, maps.patternDigitsByCell);
+          _addDigitsToMap(step.colorGroups.b || step.colorGroups.B, step.digits, maps.patternDigitsByCell);
+        }
+        addElimList(step.eliminatedCandidates);
+        maps.displayCandidates = (step.displayCandidates && typeof step.displayCandidates === 'object')
+          ? step.displayCandidates
+          : null;
+      }
+      return maps;
+    }
+
+    // Legacy fallback when steps[] is absent
+    maps.isFinalStep = true;
+    maps.displayCandidates = (hintOverlay.displayCandidates && typeof hintOverlay.displayCandidates === 'object')
+      ? hintOverlay.displayCandidates
+      : null;
+
+    const layers = Array.isArray(hintOverlay.layers) ? hintOverlay.layers : [];
+    if (layers.length > 0) {
+      const primary = layers[0];
+      if (primary) {
+        _addCellsToSet(primary.patternCells, maps.primaryPattern);
+        _addCellsToSet(primary.pivotCells, maps.pivotCells);
+        _extractColorGroups(primary.colorGroups, maps.colorA, maps.colorB);
+        _addDigitsToMap(primary.patternCells, primary.digits, maps.patternDigitsByCell);
+        _addDigitsToMap(primary.pivotCells, primary.digits, maps.patternDigitsByCell);
+      }
+      for (let li = 1; li < layers.length; li++) {
+        const layer = layers[li];
+        if (!layer) continue;
+        _addCellsToSet(layer.patternCells, maps.secondaryPattern);
+        _addCellsToSet(layer.pivotCells, maps.pivotCells);
+        _extractColorGroups(layer.colorGroups, maps.colorA, maps.colorB);
+        _addDigitsToMap(layer.patternCells, layer.digits, maps.patternDigitsByCell);
+        _addDigitsToMap(layer.pivotCells, layer.digits, maps.patternDigitsByCell);
+      }
+    } else {
+      _addCellsToSet(hintOverlay.patternCells, maps.primaryPattern);
+    }
+
+    _addCellsToSet(hintOverlay.pivotCells, maps.pivotCells);
+    _extractColorGroups(hintOverlay.colorGroups, maps.colorA, maps.colorB);
+
+    addElimList(hintOverlay.eliminatedCandidates);
+    for (let li = 0; li < layers.length; li++) {
+      if (layers[li]) addElimList(layers[li].eliminatedCandidates);
+    }
+
+    return maps;
+  }
+
   function render(state) {
     if (!state || cells.length !== 81) return;
     const { current, solution, given, notes, selectedCell, hintedCell } = state;
     const isPaused = !!(state.isPaused && !state.isFinished);
+    const activeOverlay = (!isPaused && state.hintOverlay) ? _buildHintOverlayMaps(state.hintOverlay) : null;
 
     // Cache settings once per render call instead of inside the 81-cell loop
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
@@ -104,8 +255,8 @@ const UIBoard = (() => {
         if (c === 2 || c === 5) cell.classList.add('box-right');
         if (r === 2 || r === 5) cell.classList.add('box-bottom');
 
-        // Highlight logic (only when not paused)
-        if (!isPaused && (selRow >= 0 || (state.fastFillMode && state.fastFillDigit))) {
+        // Highlight logic (only when not paused and no Smart Hint overlay is active)
+        if (!isPaused && !activeOverlay && (selRow >= 0 || (state.fastFillMode && state.fastFillDigit))) {
           if (selRow >= 0) {
             const inRow = r === selRow;
             const inCol = c === selCol;
@@ -139,6 +290,63 @@ const UIBoard = (() => {
           cell.classList.add('hint-flash');
         }
 
+        // Smart Hint Type 2 overlay classes (single active step; cleared automatically when overlay is null or paused)
+        let elimSet = null;
+        let patDigitSet = null;
+        let displayUnion = null;
+        if (activeOverlay) {
+          const isTarget = (i === activeOverlay.targetIdx);
+          const inPrimary = activeOverlay.primaryPattern.has(i);
+          const inSecondary = activeOverlay.secondaryPattern.has(i);
+          const inPivot = activeOverlay.pivotCells.has(i);
+          const inColorA = activeOverlay.colorA.has(i);
+          const inColorB = activeOverlay.colorB.has(i);
+
+          elimSet = activeOverlay.eliminatedByCell.get(i) || null;
+          patDigitSet = activeOverlay.patternDigitsByCell.get(i) || null;
+
+          if (isTarget) {
+            cell.classList.add('hint-target');
+            if (activeOverlay.isFinalStep) {
+              cell.classList.add('hint-target-final');
+            }
+          }
+          if (inPrimary) {
+            cell.classList.add('hint-pattern');
+          } else if (inSecondary) {
+            cell.classList.add('hint-pattern-secondary');
+          }
+          if (inPivot) {
+            cell.classList.add('hint-pivot');
+          }
+          if (inColorA) {
+            cell.classList.add('hint-color-a');
+          } else if (inColorB) {
+            cell.classList.add('hint-color-b');
+          }
+
+          const hasElim = Boolean(elimSet && elimSet.size > 0);
+          if (!isTarget && !inPrimary && !inSecondary && !inPivot && !inColorA && !inColorB && !hasElim) {
+            cell.classList.add('hint-dimmed');
+          }
+
+          const overlayCands = (activeOverlay.displayCandidates && Array.isArray(activeOverlay.displayCandidates[i]))
+            ? activeOverlay.displayCandidates[i]
+            : null;
+          if (val === 0 && (overlayCands || elimSet)) {
+            displayUnion = new Set(cellNotes);
+            if (overlayCands) {
+              for (let oi = 0; oi < overlayCands.length; oi++) {
+                const od = Number(overlayCands[oi]);
+                if (od >= 1 && od <= 9) displayUnion.add(od);
+              }
+            }
+            if (elimSet) {
+              elimSet.forEach(d => displayUnion.add(d));
+            }
+          }
+        }
+
         // Conflict flash (manual note collision with existing placed numbers)
         if (state.conflictCells && state.conflictCells.includes(i)) {
           const isNewConflict = Boolean(state.conflictId && state.conflictId !== lastConflictId);
@@ -148,7 +356,7 @@ const UIBoard = (() => {
           cell.classList.add('conflict-flash');
         }
 
-        // Render value or notes using cached elements (no DOM query)
+        // Render value or notes using cached elements (never mutates state.notes)
         if (isPaused) {
           valSpan.textContent = '';
           notesDiv.style.display = 'none';
@@ -156,24 +364,28 @@ const UIBoard = (() => {
           valSpan.textContent = val;
           valSpan.style.display = '';
           notesDiv.style.display = 'none';
-        } else if (cellNotes.length > 0) {
+        } else if (cellNotes.length > 0 || (displayUnion && displayUnion.size > 0)) {
           valSpan.style.display = 'none';
           notesDiv.style.display = '';
           for (let ni = 0; ni < 9; ni++) {
             const ns = noteSpansArr[ni];
             const n = ni + 1;
-            if (cellNotes.includes(n)) {
+            const hasDigit = displayUnion ? displayUnion.has(n) : cellNotes.includes(n);
+            ns.classList.remove('note-highlighted', 'note-eliminated', 'note-pattern');
+            if (hasDigit) {
               ns.textContent = n;
               ns.classList.remove('empty');
-              if (targetNum && n === targetNum) {
+              if (!activeOverlay && targetNum && n === targetNum) {
                 ns.classList.add('note-highlighted');
-              } else {
-                ns.classList.remove('note-highlighted');
+              }
+              if (elimSet && elimSet.has(n)) {
+                ns.classList.add('note-eliminated');
+              } else if (patDigitSet && patDigitSet.has(n)) {
+                ns.classList.add('note-pattern');
               }
             } else {
               ns.textContent = '';
               ns.classList.add('empty');
-              ns.classList.remove('note-highlighted');
             }
           }
         } else {

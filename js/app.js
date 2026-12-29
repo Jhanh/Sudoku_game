@@ -26,6 +26,9 @@ const App = (() => {
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + id).classList.add('active');
+    if (document.body) {
+      document.body.dataset.screen = id;
+    }
   }
 
   function showTab(tab) {
@@ -34,7 +37,13 @@ const App = (() => {
     document.getElementById('tab-' + tab).classList.add('active');
     document.querySelector(`.nav-item[data-tab="${tab}"]`).classList.add('active');
 
-    if (tab === 'home') _renderHomeWhisper();
+    if (tab === 'home') {
+      _renderHomeWhisper();
+      const lobbyScreen = document.getElementById('screen-lobby');
+      if (lobbyScreen && lobbyScreen.classList.contains('active')) {
+        _checkAriesMidnightReset();
+      }
+    }
     if (tab === 'profile') Profile.render();
     if (tab === 'daily') _renderDailyCalendar(dailyCurrentYear, dailyCurrentMonth);
   }
@@ -97,15 +106,15 @@ const App = (() => {
     Game.undo();
   }
 
-  /* ---- centralized Fast Notes toggle & single-source penalty toast ---- */
+  /* ---- centralized Fast Notes toggle & single-source speed cap toast ---- */
   function handleToggleAutoNotes() {
     const state = Game.getState();
     if (!state || state.isPaused || state.isFinished || (state.mistakes || 0) >= 3) return null;
     const res = Game.toggleAutoNotes();
-    if (res && res.penaltyJustApplied > 0) {
+    if (res && res.capJustApplied) {
       const msg = (typeof I18n !== 'undefined' && typeof I18n.t === 'function')
-        ? I18n.t('toast_auto_notes_penalty', { penalty: res.penaltyJustApplied })
-        : `Bút chì nhanh: -${res.penaltyJustApplied}đ (trừ vào tổng kết khi kết thúc ván)`;
+        ? I18n.t('toast_auto_notes_cap')
+        : 'Bút chì nhanh: hệ số tốc độ tối đa x1.50';
       showToast(msg, 'warning');
     }
     return res;
@@ -130,6 +139,7 @@ const App = (() => {
         || '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg>';
       pauseBtn.title = t('btn_pause_tooltip', 'Tạm dừng [Space]');
     }
+    _syncShortcutTooltips();
   }
 
   /* ---- confirm & info dialogs ---- */
@@ -229,22 +239,195 @@ const App = (() => {
   let pendingZodiacUnlock = null;
   let pendingUnlockNextAction = null;
   let currentUnlockSign = null;
+  let diffUnlockToastTimer = null;
 
-  function _formatZodiacProgress(signId, progress) {
-    if (!progress) return '';
-    if (typeof progress === 'string') return progress;
-    if (signId === 'gemini') {
-      const e = progress.easy ?? progress.e ?? (progress.breakdown && progress.breakdown.easy) ?? 0;
-      const m = progress.medium ?? progress.m ?? (progress.breakdown && progress.breakdown.medium) ?? 0;
-      const h = progress.hard ?? progress.h ?? (progress.breakdown && progress.breakdown.hard) ?? 0;
-      return typeof I18n !== 'undefined'
-        ? I18n.t('zodiac_progress_gemini', { e, m, h })
-        : `Dễ ${e}/8 • TB ${m}/8 • Khó ${h}/8`;
+  /* ---- storage fallback warning (once per session) ---- */
+  let hasWarnedStorageFallback = false;
+
+  function _warnStorageFallbackOnce() {
+    if (hasWarnedStorageFallback) return;
+    hasWarnedStorageFallback = true;
+    showToast(
+      t('toast_storage_fallback', isEn()
+        ? 'Browser storage is blocked or full - progress is kept in memory.'
+        : 'Trình duyệt đang chặn hoặc đầy bộ nhớ - tiến trình tạm lưu trên RAM.'),
+      'warning',
+      4200
+    );
+  }
+
+  /* ---- customizable keyboard shortcuts ---- */
+  const FALLBACK_KEYBINDINGS = {
+    moveUp: 'ArrowUp',
+    moveDown: 'ArrowDown',
+    moveLeft: 'ArrowLeft',
+    moveRight: 'ArrowRight',
+    notes: 'n',
+    autoNotes: 'a',
+    fastFill: 'f',
+    hint: 'h',
+    erase: 'Backspace',
+    undo: 'Ctrl+z',
+    pause: 'Space',
+    hintPrev: '[',
+    hintNext: ']'
+  };
+
+  const SHORTCUT_GROUPS = {
+    move: ['moveUp', 'moveDown', 'moveLeft', 'moveRight'],
+    tools: ['notes', 'autoNotes', 'fastFill', 'hint', 'erase', 'undo', 'pause', 'hintPrev', 'hintNext']
+  };
+
+  const NAMED_ALLOWED_KEYS = new Set([
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    'Backspace', 'Delete', 'Space',
+    'Home', 'End', 'PageUp', 'PageDown',
+    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
+  ]);
+
+  const CODE_PUNCTUATION_MAP = {
+    BracketLeft: '[',
+    BracketRight: ']',
+    Minus: '-',
+    Equal: '=',
+    Semicolon: ';',
+    Quote: "'",
+    Comma: ',',
+    Period: '.',
+    Slash: '/',
+    Backslash: '\\',
+    Backquote: '`'
+  };
+
+  let listeningShortcutAction = null;
+
+  function _getKeybindings() {
+    if (typeof Storage !== 'undefined' && typeof Storage.getKeybindings === 'function') {
+      return Storage.getKeybindings();
     }
-    if (progress.current !== undefined && progress.target !== undefined) {
-      return `${progress.current}/${progress.target}`;
+    return { ...FALLBACK_KEYBINDINGS };
+  }
+
+  function _formatKeyLabel(token) {
+    if (typeof UIControls !== 'undefined' && typeof UIControls.formatKeyLabel === 'function') {
+      return UIControls.formatKeyLabel(token);
     }
-    return String(progress);
+    if (!token) return '';
+    const map = {
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+      Space: 'Space',
+      Backspace: 'Backspace',
+      Delete: 'Del'
+    };
+    if (map[token]) return map[token];
+    if (token.startsWith('Ctrl+')) {
+      return 'Ctrl+' + token.slice(5).toUpperCase();
+    }
+    return token.length === 1 ? token.toUpperCase() : token;
+  }
+
+  function _syncShortcutTooltips() {
+    if (typeof UIControls !== 'undefined' && typeof UIControls.syncShortcutTooltips === 'function') {
+      UIControls.syncShortcutTooltips();
+    }
+  }
+
+  function _eventToKeyToken(e, allowCtrl = false) {
+    if (!e) return null;
+    let key = e.key || '';
+    const code = e.code || '';
+
+    if (key === ' ' || key === 'Spacebar' || code === 'Space') {
+      key = 'Space';
+    } else if (
+      !key || key === 'Process' || key === 'Unidentified' || key === 'Dead' ||
+      (key.length === 1 && key.charCodeAt(0) > 127)
+    ) {
+      if (/^Key[A-Z]$/.test(code)) {
+        key = code.slice(3).toLowerCase();
+      } else if (CODE_PUNCTUATION_MAP[code]) {
+        key = CODE_PUNCTUATION_MAP[code];
+      } else if (NAMED_ALLOWED_KEYS.has(code)) {
+        key = code;
+      }
+    }
+
+    if (['Shift', 'Control', 'Alt', 'Meta', 'OS', 'CapsLock', 'NumLock', 'ScrollLock'].includes(key)) {
+      return null;
+    }
+
+    if (e.altKey) return null;
+
+    let base = null;
+    if (NAMED_ALLOWED_KEYS.has(key)) {
+      base = key;
+    } else if (key.length === 1 && !/\s/.test(key)) {
+      base = key.toLowerCase();
+    } else {
+      return null;
+    }
+
+    if (/^[0-9]$/.test(base) || ['Escape', 'Tab', 'Enter'].includes(base)) {
+      return null;
+    }
+
+    const hasCtrlOrMeta = Boolean(e.ctrlKey || e.metaKey);
+    if (hasCtrlOrMeta) {
+      if (!allowCtrl || e.shiftKey) return null;
+      return `Ctrl+${base}`;
+    }
+
+    return base;
+  }
+
+  function _closeShortcutsModal() {
+    listeningShortcutAction = null;
+    closeModal('modal-shortcuts');
+  }
+
+  function _renderShortcutsModal() {
+    const kb = _getKeybindings();
+    const renderList = (containerId, actions) => {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = '';
+      actions.forEach(actionId => {
+        const row = document.createElement('div');
+        row.className = 'shortcut-row';
+
+        const label = document.createElement('span');
+        label.className = 'shortcut-label';
+        label.textContent = t('sc_' + actionId, actionId);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shortcut-key-btn';
+        btn.dataset.action = actionId;
+        const isListening = (listeningShortcutAction === actionId);
+        if (isListening) {
+          btn.classList.add('is-listening');
+          btn.textContent = t('shortcuts_listening', isEn() ? 'Press a key...' : 'Nhấn phím...');
+        } else {
+          btn.textContent = _formatKeyLabel(kb[actionId]);
+        }
+
+        btn.addEventListener('click', () => {
+          if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+          listeningShortcutAction = (listeningShortcutAction === actionId) ? null : actionId;
+          _renderShortcutsModal();
+        });
+
+        row.appendChild(label);
+        row.appendChild(btn);
+        el.appendChild(row);
+      });
+    };
+
+    renderList('shortcuts-list-move', SHORTCUT_GROUPS.move);
+    renderList('shortcuts-list-tools', SHORTCUT_GROUPS.tools);
   }
 
   function _populateZodiacUnlockModal(signObj) {
@@ -304,8 +487,9 @@ const App = (() => {
     pendingUnlockNextAction = (typeof onDone === 'function') ? onDone : null;
     _populateZodiacUnlockModal(resolvedSign);
     openModal('modal-zodiac-unlock');
-    if (typeof Sound !== 'undefined' && Sound.playWin) {
-      Sound.playWin();
+    if (typeof Sound !== 'undefined') {
+      if (Sound.playZodiacUnlock) Sound.playZodiacUnlock();
+      else if (Sound.playWin) Sound.playWin();
     }
   }
 
@@ -356,7 +540,122 @@ const App = (() => {
     }
   }
 
-  function showGameOver(reason, state, breakdown, zodiacResult) {
+  function showAchievementPopup(achResult, options = {}) {
+    const stack = document.getElementById('achievement-popup-stack');
+    if (!stack || !achResult || !Array.isArray(achResult.newlyUnlocked) || achResult.newlyUnlocked.length === 0) {
+      return;
+    }
+
+    if (!options.silent && typeof Sound !== 'undefined' && Sound.playAchievement) {
+      const delayMs = Number(options.soundDelayMs) || 0;
+      if (delayMs > 0) {
+        setTimeout(() => {
+          if (typeof Sound !== 'undefined' && Sound.playAchievement) {
+            Sound.playAchievement();
+          }
+        }, delayMs);
+      } else {
+        Sound.playAchievement();
+      }
+    }
+
+    const items = achResult.newlyUnlocked;
+    const loc = isEn() ? 'en-US' : 'vi-VN';
+    const profilePtsSuffix = t('ach_profile_pts_suffix', isEn() ? ' Profile pts' : 'đ Hồ sơ');
+
+    const appendCard = (opts) => {
+      const card = document.createElement('div');
+      card.className = `achievement-popup tier-${opts.tierKey || 'gold'}`;
+      card.style.setProperty('--tier-color', opts.tierColor || '#EAB308');
+      card.setAttribute('role', 'status');
+
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'ach-popup-icon';
+      iconWrap.innerHTML = _renderIcon(opts.iconName || 'trophy', 20);
+
+      const body = document.createElement('div');
+      body.className = 'ach-popup-body';
+
+      const kicker = document.createElement('span');
+      kicker.className = 'ach-popup-kicker';
+      kicker.textContent = opts.kicker;
+
+      const title = document.createElement('span');
+      title.className = 'ach-popup-title';
+      title.textContent = opts.title;
+
+      const bonus = document.createElement('span');
+      bonus.className = 'ach-popup-bonus';
+      bonus.textContent = opts.bonus;
+
+      body.appendChild(kicker);
+      body.appendChild(title);
+      body.appendChild(bonus);
+      card.appendChild(iconWrap);
+      card.appendChild(body);
+
+      let dismissed = false;
+      let hideTimer = null;
+      const dismiss = () => {
+        if (dismissed) return;
+        dismissed = true;
+        if (hideTimer) {
+          clearTimeout(hideTimer);
+          hideTimer = null;
+        }
+        card.classList.add('is-leaving');
+        setTimeout(() => {
+          if (card.parentNode) card.parentNode.removeChild(card);
+        }, 320);
+      };
+
+      card.addEventListener('click', dismiss);
+      stack.appendChild(card);
+      hideTimer = setTimeout(dismiss, 4500);
+    };
+
+    if (items.length >= 3) {
+      const tierRank = { locked: 0, bronze: 1, silver: 2, gold: 3, emerald: 4, special: 4, diamond: 5 };
+      let best = items[0];
+      let totalBonus = 0;
+      for (let i = 0; i < items.length; i++) {
+        totalBonus += Number(items[i].reward) || 0;
+        const r = tierRank[items[i].tierKey] || 0;
+        const bestR = tierRank[best.tierKey] || 0;
+        if (r > bestR) best = items[i];
+      }
+      const totalPts = (Number(achResult.totalBonusEarned) || totalBonus).toLocaleString(loc);
+      appendCard({
+        tierKey: best.tierKey || 'gold',
+        tierColor: best.tierColor || '#EAB308',
+        iconName: 'rosette',
+        kicker: t('ach_popup_unlocked', isEn() ? 'Achievement unlocked' : 'Mở khóa thành tựu'),
+        title: (typeof I18n !== 'undefined' && I18n.t)
+          ? I18n.t('ach_popup_merged_title', { count: items.length })
+          : `Mở khóa ${items.length} thành tựu`,
+        bonus: (typeof I18n !== 'undefined' && I18n.t)
+          ? I18n.t('ach_popup_merged_bonus', { pts: totalPts })
+          : `+${totalPts}${profilePtsSuffix}`
+      });
+      return;
+    }
+
+    items.forEach(item => {
+      const rewardStr = Math.max(0, Number(item.reward) || 0).toLocaleString(loc);
+      appendCard({
+        tierKey: item.tierKey || 'gold',
+        tierColor: item.tierColor || '#EAB308',
+        iconName: item.slotIcon || 'trophy',
+        kicker: item.isUpgrade
+          ? t('ach_popup_upgraded', isEn() ? 'Achievement upgraded!' : 'Thăng cấp thành tựu!')
+          : t('ach_popup_unlocked', isEn() ? 'Achievement unlocked' : 'Mở khóa thành tựu'),
+        title: isEn() ? (item.nameEn || item.nameVi || item.id) : (item.nameVi || item.nameEn || item.id),
+        bonus: `+${rewardStr}${profilePtsSuffix}`
+      });
+    });
+  }
+
+  function showGameOver(reason, state, breakdown, zodiacResult, achResult) {
     // Ensure auxiliary gameplay modals & pause overlay never remain stuck behind Game Over
     const buyHintModal = document.getElementById('modal-buy-hint');
     if (buyHintModal) buyHintModal.classList.add('hidden');
@@ -431,6 +730,8 @@ const App = (() => {
     const subtitleEl = document.getElementById('gameover-subtitle');
     const labelEl = document.getElementById('gameover-score-label');
     const valEl = document.getElementById('gameover-score-val');
+    const timeLabelEl = document.getElementById('gameover-time-label');
+    const timeValEl = document.getElementById('gameover-time-val');
     const btnNew = document.getElementById('btn-go-new');
     const btnLobby = document.getElementById('btn-go-lobby');
 
@@ -444,6 +745,13 @@ const App = (() => {
     const safeFinalScore = Math.max(0, Number(breakdown.finalScore) || 0);
     if (labelEl) labelEl.textContent = t('breakdown_final_score', 'TỔNG ĐIỂM ĐẠT ĐƯỢC').toUpperCase();
     if (valEl) valEl.textContent = safeFinalScore.toLocaleString(loc);
+    if (timeLabelEl) timeLabelEl.textContent = t('gameover_time_label', isEn() ? 'Time' : 'Thời gian');
+    if (timeValEl) {
+      const fallbackTime = (typeof Game !== 'undefined' && typeof Game.formatTime === 'function')
+        ? Game.formatTime((state && state.timer) || 0)
+        : '00:00';
+      timeValEl.textContent = breakdown.formattedTime || fallbackTime;
+    }
     if (btnNew) {
       if (isDaily) {
         btnNew.textContent = isWin
@@ -454,23 +762,100 @@ const App = (() => {
       }
     }
     if (btnLobby) {
-      btnLobby.textContent = t('btn_back_lobby', 'Về sảnh chính');
+      if (isDaily && isWin) {
+        btnLobby.style.display = 'none';
+      } else if (isDaily) {
+        btnLobby.style.display = '';
+        btnLobby.textContent = t('btn_back_to_daily', isEn() ? 'Back to calendar' : 'Về lịch thử thách');
+      } else {
+        btnLobby.style.display = '';
+        btnLobby.textContent = t('btn_back_lobby', 'Về sảnh chính');
+      }
+    }
+
+    if (diffUnlockToastTimer) {
+      clearTimeout(diffUnlockToastTimer);
+      diffUnlockToastTimer = null;
     }
 
     pendingZodiacUnlock = null;
-    if (isWin && zodiacResult) {
-      if (zodiacResult.unlockedNow && zodiacResult.unlockedSign) {
-        pendingZodiacUnlock = zodiacResult.unlockedSign;
-      } else if (zodiacResult.progressed && !zodiacResult.alreadyUnlocked) {
-        const progressStr = _formatZodiacProgress(zodiacResult.signId, zodiacResult.progress);
-        const toastMsg = (typeof I18n !== 'undefined' && I18n.t)
-          ? I18n.t('toast_zodiac_progress', { progress: progressStr })
-          : `Ánh sao đang dần thức tỉnh... (${progressStr})`;
-        showToast(toastMsg, 'info', 2800);
+    if (isWin && zodiacResult && zodiacResult.unlockedNow && zodiacResult.unlockedSign) {
+      pendingZodiacUnlock = zodiacResult.unlockedSign;
+    }
+
+    if (isWin && breakdown.newlyUnlockedDifficulties && breakdown.newlyUnlockedDifficulties.length > 0) {
+      _updateDifficultyLockUI();
+      const names = breakdown.newlyUnlockedDifficulties.map(d => t('diff_' + d, d)).join(', ');
+      const unlockMsg = (typeof I18n !== 'undefined' && I18n.t)
+        ? I18n.t('toast_diff_unlocked', { name: names })
+        : `Đã mở khóa độ khó mới: ${names}!`;
+      showToast(unlockMsg, 'success', 3500);
+    }
+
+    const resolvedAch = achResult || (breakdown && breakdown.achievementResult) || null;
+    if (isWin && resolvedAch && Array.isArray(resolvedAch.newlyUnlocked) && resolvedAch.newlyUnlocked.length > 0) {
+      showAchievementPopup(resolvedAch, { soundDelayMs: 850 });
+      if (typeof Profile !== 'undefined' && typeof Profile.render === 'function') {
+        Profile.render();
       }
     }
 
     openModal('modal-gameover');
+  }
+
+  function _isDiffUnlocked(diff) {
+    if (typeof Storage !== 'undefined' && typeof Storage.isDifficultyUnlocked === 'function') {
+      return Boolean(Storage.isDifficultyUnlocked(diff));
+    }
+    return diff === 'easy' || diff === 'medium';
+  }
+
+  function _updateDifficultyLockUI() {
+    document.querySelectorAll('.quick-play-card[data-difficulty]').forEach(card => {
+      const diff = card.dataset.difficulty;
+      const unlocked = _isDiffUnlocked(diff);
+      card.classList.toggle('is-locked', !unlocked);
+      card.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
+      const actionEl = card.querySelector('.quick-card-action');
+      if (actionEl) {
+        actionEl.innerHTML = _renderIcon(unlocked ? 'play' : 'lock', 14);
+      }
+      const noteEl = card.querySelector('.quick-card-lock-note');
+      if (noteEl) {
+        if (unlocked) {
+          noteEl.textContent = '';
+          noteEl.classList.add('hidden');
+        } else {
+          noteEl.textContent = t('diff_lock_' + diff, '');
+          noteEl.classList.remove('hidden');
+        }
+      }
+    });
+
+    document.querySelectorAll('.diff-card[data-difficulty]').forEach(card => {
+      const diff = card.dataset.difficulty;
+      const unlocked = _isDiffUnlocked(diff);
+      card.classList.toggle('is-locked', !unlocked);
+      card.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
+      const noteEl = card.querySelector('.diff-card-lock-note');
+      if (noteEl) {
+        if (unlocked) {
+          noteEl.textContent = '';
+          noteEl.classList.add('hidden');
+        } else {
+          noteEl.textContent = t('diff_lock_' + diff, '');
+          noteEl.classList.remove('hidden');
+        }
+      }
+    });
+  }
+
+  function _checkAriesMidnightReset() {
+    if (typeof Zodiac === 'undefined' || typeof Zodiac.consumeAriesMidnightReset !== 'function') return;
+    const res = Zodiac.consumeAriesMidnightReset();
+    if (res && res.reset) {
+      _renderHomeWhisper();
+    }
   }
 
   function _renderHomeWhisper() {
@@ -488,9 +873,6 @@ const App = (() => {
 
     const iconEl = document.getElementById('home-whisper-icon');
     const textEl = document.getElementById('home-whisper-text');
-    const pillEl = document.getElementById('home-whisper-pill');
-    const trackEl = document.getElementById('home-whisper-track');
-    const fillEl = document.getElementById('home-whisper-fill');
 
     wrapEl.classList.remove('hidden');
 
@@ -500,56 +882,40 @@ const App = (() => {
         : '';
     }
     if (textEl) {
-      textEl.textContent = t(data.whisperKey);
+      textEl.textContent = t(data.whisperKey || ('zodiac_whisper_' + data.signId));
     }
 
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const accentColor = isDark ? (data.accentDark || data.accent) : (data.accent || data.accentDark);
+    const infusion = Math.max(0, Math.min(1, Number(data.infusion) || 0));
+
     if (accentColor) {
       wrapEl.style.setProperty('--whisper-accent', accentColor);
     } else {
       wrapEl.style.removeProperty('--whisper-accent');
     }
 
-    if (data.showProgress) {
+    if (infusion > 0) {
+      const bgPct = isDark ? Math.round(10 + infusion * 26) : Math.round(8 + infusion * 24);
+      const borderPct = isDark ? Math.round(24 + infusion * 64) : Math.round(22 + infusion * 63);
+      const glowPct = isDark ? Math.round(16 + infusion * 40) : Math.round(12 + infusion * 36);
       wrapEl.classList.add('has-progress');
-      let progressText = '';
-      if (data.signId === 'gemini' && data.breakdown) {
-        const bd = data.breakdown;
-        progressText = (typeof I18n !== 'undefined' && I18n.t)
-          ? I18n.t('zodiac_progress_gemini', { e: bd.easy || 0, m: bd.medium || 0, h: bd.hard || 0 })
-          : `Dễ ${bd.easy || 0}/8 • TB ${bd.medium || 0}/8 • Khó ${bd.hard || 0}/8`;
-      } else {
-        progressText = `${data.current}/${data.target}`;
-      }
-      if (pillEl) {
-        pillEl.textContent = progressText;
-        pillEl.classList.remove('hidden');
-      }
-      if (trackEl) trackEl.classList.remove('hidden');
-      if (fillEl) {
-        const pct = Math.max(0, Math.min(100, Number(data.pct) || 0));
-        fillEl.style.width = `${pct}%`;
-      }
+      wrapEl.style.setProperty('--whisper-bg-pct', `${bgPct}%`);
+      wrapEl.style.setProperty('--whisper-border-pct', `${borderPct}%`);
+      wrapEl.style.setProperty('--whisper-glow-pct', `${glowPct}%`);
     } else {
       wrapEl.classList.remove('has-progress');
-      if (pillEl) {
-        pillEl.textContent = '';
-        pillEl.classList.add('hidden');
-      }
-      if (trackEl) trackEl.classList.add('hidden');
-      if (fillEl) fillEl.style.width = '0%';
+      wrapEl.style.removeProperty('--whisper-bg-pct');
+      wrapEl.style.removeProperty('--whisper-border-pct');
+      wrapEl.style.removeProperty('--whisper-glow-pct');
     }
   }
 
   /* ---- lobby home update ---- */
   function _updateHomeActions() {
     const hasGame = Storage.hasActiveGame();
-    const newGameBtn = document.getElementById('btn-new-game');
     const contSection = document.getElementById('continue-section');
     const quickPlaySection = document.querySelector('.quick-play-section');
-
-    if (newGameBtn) newGameBtn.classList.add('hidden');
 
     if (hasGame) {
       if (contSection) contSection.classList.remove('hidden');
@@ -576,15 +942,28 @@ const App = (() => {
       if (quickPlaySection) quickPlaySection.classList.remove('hidden');
     }
 
+    _updateDifficultyLockUI();
     _renderHomeWhisper();
   }
 
-  function _goToLobby() {
+  function _goToLobby(opts = {}) {
     _cancelPendingStart();
     _clearPauseUIState(null);
     _updateHomeActions();
     showScreen('lobby');
     showTab('home');
+    if (typeof Storage !== 'undefined' && typeof Storage.getStorageStatus === 'function') {
+      const stStatus = Storage.getStorageStatus();
+      if (stStatus && (stStatus.available === false || stStatus.writeFailed === true)) {
+        _warnStorageFallbackOnce();
+      }
+    }
+    if (!opts.skipAutoTour && typeof Tutorial !== 'undefined' && typeof Tutorial.startIfFirstVisit === 'function') {
+      if (typeof Storage !== 'undefined' && typeof Storage.isOnboardingCompleted === 'function' &&
+          !Storage.isOnboardingCompleted() && !Storage.hasActiveGame()) {
+        Tutorial.startIfFirstVisit();
+      }
+    }
   }
 
   function _goToDailyTabForDate(dateStr) {
@@ -616,9 +995,13 @@ const App = (() => {
     const noticeEl = document.getElementById('revive-insufficient-notice');
     const contBtn = document.getElementById('btn-revive-continue');
 
-    if (curScoreEl) curScoreEl.textContent = (state.score || 0).toLocaleString(loc);
+    const currentRealScore = Math.max(
+      0,
+      (state.rawScore !== undefined && state.rawScore !== null) ? state.rawScore : (state.score || 0)
+    );
+    if (curScoreEl) curScoreEl.textContent = currentRealScore.toLocaleString(loc);
     if (costEl) costEl.textContent = `-${cost.toLocaleString(loc)}`;
-    if (remScoreEl) remScoreEl.textContent = Math.max(0, (state.score || 0) - cost).toLocaleString(loc);
+    if (remScoreEl) remScoreEl.textContent = Math.max(0, currentRealScore - cost).toLocaleString(loc);
 
     if (noticeEl) {
       noticeEl.classList.toggle('hidden', can);
@@ -718,10 +1101,39 @@ const App = (() => {
         }
         UIBoard.render(state);
         UIControls.update(state);
+        if (typeof Tutorial !== 'undefined' && typeof Tutorial.isActive === 'function' &&
+            Tutorial.isActive() && typeof Tutorial.onGameUpdate === 'function') {
+          Tutorial.onGameUpdate(state, source);
+        }
       },
-      (reason, state, breakdown, zodiacResult) => showGameOver(reason, state, breakdown, zodiacResult),
-      (state) => showReviveModal(state)
+      (...args) => {
+        if (args[0] === 'tutorial_win') {
+          if (typeof Tutorial !== 'undefined' && typeof Tutorial.onTutorialWin === 'function') {
+            Tutorial.onTutorialWin(args[1]);
+          }
+          return;
+        }
+        showGameOver.apply(null, args);
+      },
+      (state) => {
+        if (state && state.isTutorial) return;
+        showReviveModal(state);
+      }
     );
+  }
+
+  function _startTutorialMatch(puzzle, solution) {
+    _cancelPendingStart();
+    _clearPauseUIState(null);
+    _setInteractionLock(false);
+    showScreen('game');
+    UIBoard.init();
+    UIControls.init();
+    _bindGameCallbacks();
+    if (typeof Game !== 'undefined' && typeof Game.startTutorial === 'function') {
+      return Game.startTutorial(puzzle, solution);
+    }
+    return false;
   }
 
   function _renderBoardLoading(message) {
@@ -896,15 +1308,16 @@ const App = (() => {
     }
 
     const backdrop = `
+      <circle class="daily-trophy-aura" cx="80" cy="76" r="52" fill="${season.accent}" opacity="0.12"/>
       <g class="daily-orbit-ring">
-        <circle cx="80" cy="76" r="56" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="3 5"/>
-        <circle cx="80" cy="20" r="2.6" fill="${season.accent}" opacity="0.9"/>
+        <circle class="daily-orbit-stroke" cx="80" cy="76" r="56" fill="none" stroke-width="1.1" stroke-dasharray="3.5 5.5"/>
+        <circle cx="80" cy="20" r="2.6" fill="${season.accent}" opacity="0.92"/>
       </g>
-      <circle cx="80" cy="76" r="44" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
-      <path d="M28 34 L30 39 L35 41 L30 43 L28 48 L26 43 L21 41 L26 39 Z" fill="#FDE047" class="daily-star-twinkle"/>
-      <path d="M132 42 L133.5 46 L137.5 47.5 L133.5 49 L132 53 L130.5 49 L126.5 47.5 L130.5 46 Z" fill="#E0F2FE" class="daily-star-twinkle-delay"/>
+      <circle class="daily-inner-ring" cx="80" cy="76" r="44" fill="none" stroke-width="1"/>
+      <path d="M28 34 L30 39 L35 41 L30 43 L28 48 L26 43 L21 41 L26 39 Z" class="daily-star-accent daily-star-twinkle"/>
+      <path d="M132 42 L133.5 46 L137.5 47.5 L133.5 49 L132 53 L130.5 49 L126.5 47.5 L130.5 46 Z" class="daily-star-secondary daily-star-twinkle-delay"/>
       <path d="M26 106 L27.2 109 L30.2 110.2 L27.2 111.4 L26 114.4 L24.8 111.4 L21.8 110.2 L24.8 109 Z" fill="${season.accent}" opacity="0.85" class="daily-star-twinkle-delay"/>
-      <ellipse cx="80" cy="142" rx="46" ry="7" fill="rgba(255,255,255,0.18)"/>
+      <ellipse class="daily-pedestal-shadow" cx="80" cy="142" rx="46" ry="7"/>
     `;
 
     let svgMarkup = '';
@@ -913,15 +1326,28 @@ const App = (() => {
         ${backdrop}
         <defs>
           <linearGradient id="gDailyNone" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#CBD5E1" stop-opacity="0.55"/>
-            <stop offset="100%" stop-color="#64748B" stop-opacity="0.35"/>
+            <stop offset="0%" stop-color="#E2E8F0" stop-opacity="0.9"/>
+            <stop offset="52%" stop-color="#94A3B8" stop-opacity="0.76"/>
+            <stop offset="100%" stop-color="#64748B" stop-opacity="0.85"/>
+          </linearGradient>
+          <linearGradient id="gDailyNoneLight" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#E2E8F0" stop-opacity="0.95"/>
+            <stop offset="50%" stop-color="#94A3B8" stop-opacity="0.84"/>
+            <stop offset="100%" stop-color="#64748B" stop-opacity="0.92"/>
+          </linearGradient>
+          <linearGradient id="gDailyNoneSpec" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
           </linearGradient>
         </defs>
-        <rect x="46" y="126" width="68" height="14" rx="4" fill="#1E293B" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
-        <polygon points="80,24 110,48 104,96 80,118 56,96 50,48" fill="url(#gDailyNone)" stroke="rgba(255,255,255,0.58)" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <polygon points="80,24 96,54 80,118 64,54" fill="rgba(255,255,255,0.14)"/>
-        <line x1="50" y1="48" x2="110" y2="48" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
-        <path d="M80 56 L83 65 L92 65 L85 70 L87.5 79 L80 73.5 L72.5 79 L75 70 L68 65 L77 65 Z" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.6"/>
+        <rect class="daily-crystal-base" x="46" y="126" width="68" height="14" rx="4" stroke="rgba(148,163,184,0.42)" stroke-width="1.2"/>
+        <rect x="54" y="129" width="52" height="3" rx="1.5" fill="rgba(255,255,255,0.28)"/>
+        <polygon class="daily-crystal-shell" points="80,24 110,48 104,96 80,118 56,96 50,48" fill="url(#gDailyNone)" stroke-width="1.6" stroke-linejoin="round"/>
+        <polygon points="80,24 95,48 80,62 65,48" fill="url(#gDailyNoneSpec)"/>
+        <polygon points="80,24 96,52 80,118 64,52" fill="rgba(255,255,255,0.22)"/>
+        <polygon points="96,52 110,48 104,96 80,118" fill="rgba(15,23,42,0.14)"/>
+        <line x1="50" y1="48" x2="110" y2="48" stroke="rgba(255,255,255,0.42)" stroke-width="1"/>
+        <path class="daily-crystal-star" d="M80 56 L83 65 L92 65 L85 70 L87.5 79 L80 73.5 L72.5 79 L75 70 L68 65 L77 65 Z" fill="none" stroke-width="1.7" stroke-linejoin="round"/>
       </svg>`;
     } else if (safeTier === 'bronze') {
       svgMarkup = `<svg class="daily-big-trophy-svg" viewBox="0 0 160 156" data-tier="bronze" data-season="${season.key}" aria-hidden="true">
@@ -929,20 +1355,22 @@ const App = (() => {
         <defs>
           <linearGradient id="gDailyBrz" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#7C2D12"/>
-            <stop offset="35%" stop-color="#FDBA74"/>
-            <stop offset="70%" stop-color="#EA580C"/>
+            <stop offset="32%" stop-color="#FDBA74"/>
+            <stop offset="66%" stop-color="#EA580C"/>
             <stop offset="100%" stop-color="#7C2D12"/>
           </linearGradient>
         </defs>
         <path d="M44 48 L24 48 L28 78 L48 86" fill="none" stroke="url(#gDailyBrz)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
         <path d="M116 48 L136 48 L132 78 L112 86" fill="none" stroke="url(#gDailyBrz)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
-        <rect x="40" y="128" width="80" height="15" rx="4" fill="#29150B"/>
+        <rect x="40" y="128" width="80" height="15" rx="4" fill="#3B1E10" stroke="rgba(253,186,116,0.36)" stroke-width="1"/>
         <rect x="54" y="131" width="52" height="9" rx="2" fill="url(#gDailyBrz)"/>
-        <rect x="52" y="116" width="56" height="12" rx="3" fill="url(#gDailyBrz)"/>
+        <rect x="52" y="116" width="56" height="12" rx="3" fill="url(#gDailyBrz)" stroke="#9A3412" stroke-opacity="0.38" stroke-width="0.9"/>
         <path d="M72 98 L88 98 L85 117 L75 117 Z" fill="url(#gDailyBrz)"/>
-        <path d="M40 36 L120 36 L114 76 C110 94 96 102 80 104 C64 102 50 94 46 76 Z" fill="url(#gDailyBrz)"/>
+        <path d="M40 36 L120 36 L114 76 C110 94 96 102 80 104 C64 102 50 94 46 76 Z" fill="url(#gDailyBrz)" stroke="#9A3412" stroke-opacity="0.45" stroke-width="1.1"/>
+        <path d="M51 40 L63 40 L60 88 C55 83 52 75 51 64 Z" fill="rgba(255,255,255,0.22)"/>
+        <ellipse cx="80" cy="36" rx="40" ry="4.2" fill="#FED7AA" stroke="#C2410C" stroke-opacity="0.4" stroke-width="1"/>
         <path d="M63 82 C55 72 57 56 67 49 M97 82 C105 72 103 56 93 49" fill="none" stroke="#FEF3C7" stroke-width="2.6" stroke-linecap="round"/>
-        <polygon points="80,52 83.5,62 94,62 85.5,68 88.5,78 80,72 71.5,78 74.5,68 66,62 76.5,62" fill="#FFF7ED"/>
+        <polygon points="80,52 83.5,62 94,62 85.5,68 88.5,78 80,72 71.5,78 74.5,68 66,62 76.5,62" fill="#FFF7ED" stroke="#9A3412" stroke-opacity="0.45" stroke-width="0.9" stroke-linejoin="round"/>
       </svg>`;
     } else if (safeTier === 'silver') {
       svgMarkup = `<svg class="daily-big-trophy-svg" viewBox="0 0 160 156" data-tier="silver" data-season="${season.key}" aria-hidden="true">
@@ -950,23 +1378,25 @@ const App = (() => {
         <defs>
           <linearGradient id="gDailySlv" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#475569"/>
-            <stop offset="38%" stop-color="#FFFFFF"/>
-            <stop offset="72%" stop-color="#CBD5E1"/>
-            <stop offset="100%" stop-color="#475569"/>
+            <stop offset="28%" stop-color="#E2E8F0"/>
+            <stop offset="46%" stop-color="#FFFFFF"/>
+            <stop offset="72%" stop-color="#94A3B8"/>
+            <stop offset="100%" stop-color="#334155"/>
           </linearGradient>
         </defs>
-        <path d="M50 58 C24 48 16 26 30 22 C36 34 44 40 52 46" fill="url(#gDailySlv)"/>
-        <path d="M48 70 C24 64 18 46 28 40 C35 50 42 54 50 60" fill="url(#gDailySlv)" opacity="0.9"/>
-        <path d="M110 58 C136 48 144 26 130 22 C124 34 116 40 108 46" fill="url(#gDailySlv)"/>
-        <path d="M112 70 C136 64 142 46 132 40 C125 50 118 54 110 60" fill="url(#gDailySlv)" opacity="0.9"/>
-        <rect x="42" y="128" width="76" height="15" rx="5" fill="#0F172A"/>
+        <path d="M50 58 C24 48 16 26 30 22 C36 34 44 40 52 46" fill="url(#gDailySlv)" stroke="#475569" stroke-opacity="0.42" stroke-width="1"/>
+        <path d="M48 70 C24 64 18 46 28 40 C35 50 42 54 50 60" fill="url(#gDailySlv)" opacity="0.92" stroke="#475569" stroke-opacity="0.38" stroke-width="1"/>
+        <path d="M110 58 C136 48 144 26 130 22 C124 34 116 40 108 46" fill="url(#gDailySlv)" stroke="#475569" stroke-opacity="0.42" stroke-width="1"/>
+        <path d="M112 70 C136 64 142 46 132 40 C125 50 118 54 110 60" fill="url(#gDailySlv)" opacity="0.92" stroke="#475569" stroke-opacity="0.38" stroke-width="1"/>
+        <rect x="42" y="128" width="76" height="15" rx="5" fill="#1E293B" stroke="rgba(203,213,225,0.42)" stroke-width="1"/>
         <rect x="56" y="131" width="48" height="9" rx="2" fill="url(#gDailySlv)"/>
-        <rect x="54" y="117" width="52" height="11" rx="4" fill="url(#gDailySlv)"/>
+        <rect x="54" y="117" width="52" height="11" rx="4" fill="url(#gDailySlv)" stroke="#475569" stroke-opacity="0.4" stroke-width="0.9"/>
         <path d="M74 96 L86 96 L83 118 L77 118 Z" fill="url(#gDailySlv)"/>
-        <path d="M50 30 L110 30 C112 68 98 98 80 98 C62 98 48 68 50 30 Z" fill="url(#gDailySlv)"/>
-        <ellipse cx="80" cy="30" rx="30" ry="5.5" fill="#F8FAFC"/>
-        <polygon points="80,47 91,62 80,77 69,62" fill="#0284C7" stroke="#FFFFFF" stroke-width="2"/>
+        <path d="M50 30 L110 30 C112 68 98 98 80 98 C62 98 48 68 50 30 Z" fill="url(#gDailySlv)" stroke="#475569" stroke-opacity="0.48" stroke-width="1.1"/>
+        <ellipse cx="80" cy="30" rx="30" ry="5.5" fill="#F1F5F9" stroke="#64748B" stroke-width="1.1"/>
+        <polygon points="80,47 91,62 80,77 69,62" fill="#0284C7" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
         <polygon points="80,50 86,62 80,66" fill="#BAE6FD"/>
+        <polygon points="80,66 86,62 80,74 74,62" fill="#0369A1" opacity="0.5"/>
       </svg>`;
     } else if (safeTier === 'gold') {
       svgMarkup = `<svg class="daily-big-trophy-svg" viewBox="0 0 160 156" data-tier="gold" data-season="${season.key}" aria-hidden="true">
@@ -974,48 +1404,51 @@ const App = (() => {
         <defs>
           <linearGradient id="gDailyGld" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#FEF08A"/>
-            <stop offset="45%" stop-color="#F59E0B"/>
+            <stop offset="32%" stop-color="#FBBF24"/>
+            <stop offset="68%" stop-color="#D97706"/>
             <stop offset="100%" stop-color="#92400E"/>
           </linearGradient>
         </defs>
-        <rect x="38" y="126" width="84" height="17" rx="5" fill="#1E1B18"/>
+        <rect x="38" y="126" width="84" height="17" rx="5" fill="#27201A" stroke="rgba(253,224,71,0.38)" stroke-width="1"/>
         <rect x="50" y="130" width="60" height="9" rx="2" fill="url(#gDailyGld)"/>
-        <path d="M52 114 L108 114 L114 126 L46 126 Z" fill="url(#gDailyGld)"/>
+        <path d="M52 114 L108 114 L114 126 L46 126 Z" fill="url(#gDailyGld)" stroke="#B45309" stroke-opacity="0.42" stroke-width="1"/>
         <path d="M80 114 C62 96 58 72 68 46" fill="none" stroke="url(#gDailyGld)" stroke-width="7" stroke-linecap="round"/>
         <path d="M80 114 C96 98 102 82 96 62" fill="none" stroke="url(#gDailyGld)" stroke-width="6" stroke-linecap="round"/>
-        <polygon points="80,82 84,91 94,91 86,97 89,106 80,100 71,106 74,97 66,91 76,91" fill="url(#gDailyGld)" stroke="#FEF9C3" stroke-width="1"/>
-        <polygon points="98,52 103,63 115,63 105,70 109,81 98,74 87,81 91,70 81,63 93,63" fill="url(#gDailyGld)" stroke="#FEF9C3" stroke-width="1.2"/>
-        <polygon points="66,22 73,38 90,38 76,48 81,64 66,54 51,64 56,48 42,38 59,38" fill="url(#gDailyGld)" stroke="#FFFFFF" stroke-width="1.5"/>
-        <polygon points="66,25 71,38 84,38 73,45" fill="#FEF9C3" opacity="0.65"/>
+        <polygon points="80,82 84,91 94,91 86,97 89,106 80,100 71,106 74,97 66,91 76,91" fill="url(#gDailyGld)" stroke="#B45309" stroke-opacity="0.55" stroke-width="1.1" stroke-linejoin="round"/>
+        <polygon points="98,52 103,63 115,63 105,70 109,81 98,74 87,81 91,70 81,63 93,63" fill="url(#gDailyGld)" stroke="#B45309" stroke-opacity="0.55" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="66,22 73,38 90,38 76,48 81,64 66,54 51,64 56,48 42,38 59,38" fill="url(#gDailyGld)" stroke="#B45309" stroke-opacity="0.5" stroke-width="1.3" stroke-linejoin="round"/>
+        <polygon points="66,25 71,38 84,38 73,45" fill="#FEF9C3" opacity="0.72"/>
       </svg>`;
     } else {
       svgMarkup = `<svg class="daily-big-trophy-svg" viewBox="0 0 160 156" data-tier="platinum" data-season="${season.key}" aria-hidden="true">
         ${backdrop}
         <defs>
           <linearGradient id="gDailyPlat" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#F0F9FF"/>
-            <stop offset="40%" stop-color="#7DD3FC"/>
-            <stop offset="78%" stop-color="#0284C7"/>
+            <stop offset="0%" stop-color="#E0F2FE"/>
+            <stop offset="36%" stop-color="#38BDF8"/>
+            <stop offset="76%" stop-color="#0284C7"/>
             <stop offset="100%" stop-color="#1E3A8A"/>
           </linearGradient>
           <linearGradient id="gDailyCrown" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#38BDF8"/>
+            <stop offset="0%" stop-color="#0284C7"/>
+            <stop offset="28%" stop-color="#BAE6FD"/>
             <stop offset="50%" stop-color="#FFFFFF"/>
-            <stop offset="100%" stop-color="#0284C7"/>
+            <stop offset="74%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#0369A1"/>
           </linearGradient>
         </defs>
-        <rect x="36" y="128" width="88" height="16" rx="5" fill="#0F172A" stroke="#7DD3FC" stroke-width="1"/>
+        <rect x="36" y="128" width="88" height="16" rx="5" fill="#0F172A" stroke="rgba(125,211,252,0.52)" stroke-width="1.1"/>
         <rect x="50" y="132" width="60" height="8" rx="2" fill="url(#gDailyCrown)"/>
-        <path d="M50 116 L110 116 L116 128 L44 128 Z" fill="url(#gDailyPlat)"/>
+        <path d="M50 116 L110 116 L116 128 L44 128 Z" fill="url(#gDailyPlat)" stroke="#0369A1" stroke-opacity="0.45" stroke-width="1"/>
         <polygon points="73,94 87,94 92,116 68,116" fill="url(#gDailyPlat)"/>
-        <polygon points="44,48 116,48 104,88 80,98 56,88" fill="url(#gDailyPlat)" stroke="#E0F2FE" stroke-width="1.2"/>
+        <polygon points="44,48 116,48 104,88 80,98 56,88" fill="url(#gDailyPlat)" stroke="#7DD3FC" stroke-width="1.2" stroke-linejoin="round"/>
         <polygon points="62,48 98,48 90,92 80,98 70,92" fill="rgba(255,255,255,0.24)"/>
-        <path d="M42 48 L36 26 L56 38 L66 22 L80 34 L80 16 L80 34 L94 22 L104 38 L124 26 L118 48 Z" fill="url(#gDailyCrown)" stroke="#BAE6FD" stroke-width="1.2" stroke-linejoin="round"/>
-        <circle cx="36" cy="24" r="2.8" fill="#FFFFFF"/>
-        <circle cx="66" cy="20" r="2.6" fill="#E0F2FE"/>
-        <circle cx="80" cy="14" r="3.8" fill="#FDE047"/>
-        <circle cx="94" cy="20" r="2.6" fill="#E0F2FE"/>
-        <circle cx="124" cy="24" r="2.8" fill="#FFFFFF"/>
+        <path d="M42 48 L36 26 L56 38 L66 22 L80 34 L80 16 L80 34 L94 22 L104 38 L124 26 L118 48 Z" fill="url(#gDailyCrown)" stroke="#0284C7" stroke-opacity="0.55" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="36" cy="24" r="2.8" fill="#F0F9FF" stroke="#0284C7" stroke-width="0.9"/>
+        <circle cx="66" cy="20" r="2.6" fill="#E0F2FE" stroke="#0284C7" stroke-width="0.9"/>
+        <circle cx="80" cy="14" r="3.8" fill="#FDE047" stroke="#D97706" stroke-width="0.9"/>
+        <circle cx="94" cy="20" r="2.6" fill="#E0F2FE" stroke="#0284C7" stroke-width="0.9"/>
+        <circle cx="124" cy="24" r="2.8" fill="#F0F9FF" stroke="#0284C7" stroke-width="0.9"/>
         ${season.emblem}
       </svg>`;
     }
@@ -1220,8 +1653,11 @@ const App = (() => {
     if (!dateStr) dateStr = _getTodayStr();
     const todayStr = _getTodayStr();
     const isFuture = dateStr > todayStr;
+    const unlocked = (typeof Storage !== 'undefined' && typeof Storage.getUnlockedDifficulties === 'function')
+      ? Storage.getUnlockedDifficulties()
+      : undefined;
     const diff = (typeof SudokuEngine !== 'undefined' && SudokuEngine.getDailyDifficulty)
-      ? SudokuEngine.getDailyDifficulty(dateStr)
+      ? SudokuEngine.getDailyDifficulty(dateStr, unlocked)
       : 'medium';
     const result = (typeof Storage !== 'undefined' && Storage.getDailyResult)
       ? Storage.getDailyResult(dateStr)
@@ -1239,6 +1675,7 @@ const App = (() => {
     if (diffEl) {
       const activeDiff = (isWon && result.difficulty) ? result.difficulty : diff;
       diffEl.textContent = t('diff_' + activeDiff, activeDiff);
+      diffEl.dataset.diff = activeDiff;
     }
 
     if (isWon) {
@@ -1269,8 +1706,11 @@ const App = (() => {
   function _startDailyGame(dateStr) {
     if (isStartingGame) return;
     if (!dateStr) dateStr = _getTodayStr();
+    const unlocked = (typeof Storage !== 'undefined' && typeof Storage.getUnlockedDifficulties === 'function')
+      ? Storage.getUnlockedDifficulties()
+      : undefined;
     const diff = (typeof SudokuEngine !== 'undefined' && SudokuEngine.getDailyDifficulty)
-      ? SudokuEngine.getDailyDifficulty(dateStr)
+      ? SudokuEngine.getDailyDifficulty(dateStr, unlocked)
       : 'medium';
 
     isStartingGame = true;
@@ -1383,6 +1823,7 @@ const App = (() => {
 
   function onLanguageChange() {
     _updateHomeActions();
+    _updateDifficultyLockUI();
     const dailyTab = document.getElementById('tab-daily');
     if (dailyTab && (dailyTab.classList.contains('active') || dailyInitialized)) {
       _renderDailyCalendar(dailyCurrentYear, dailyCurrentMonth);
@@ -1397,6 +1838,18 @@ const App = (() => {
     if (typeof Tutorial !== 'undefined' && typeof Tutorial.updateLanguage === 'function') {
       Tutorial.updateLanguage();
     }
+    const profileTab = document.getElementById('tab-profile');
+    if (profileTab && profileTab.classList.contains('active')) {
+      if (typeof Profile !== 'undefined' && typeof Profile.render === 'function') {
+        Profile.render();
+      }
+    }
+    const achModal = document.getElementById('modal-achievements');
+    if (achModal && !achModal.classList.contains('hidden')) {
+      if (typeof Profile !== 'undefined' && typeof Profile.renderAchievementsModal === 'function') {
+        Profile.renderAchievementsModal();
+      }
+    }
     const zodiacModal = document.getElementById('modal-zodiac');
     if (zodiacModal && !zodiacModal.classList.contains('hidden')) {
       if (typeof Profile !== 'undefined' && Profile.renderZodiacPicker) {
@@ -1407,6 +1860,11 @@ const App = (() => {
     if (zodiacUnlockModal && !zodiacUnlockModal.classList.contains('hidden') && currentUnlockSign) {
       _populateZodiacUnlockModal(currentUnlockSign);
     }
+    const shortcutsModal = document.getElementById('modal-shortcuts');
+    if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
+      _renderShortcutsModal();
+    }
+    _syncShortcutTooltips();
   }
 
   /* ---- mobile device detection & polite notice ---- */
@@ -1418,12 +1876,18 @@ const App = (() => {
     const overlay = document.getElementById('mobile-notice-overlay');
     const dismissBtn = document.getElementById('btn-dismiss-mobile-notice');
     if (overlay && dismissBtn) {
-      if (sessionStorage.getItem('sudoku_mobile_notice_dismissed') === '1') {
+      let dismissed = false;
+      try {
+        dismissed = sessionStorage.getItem('sudoku_mobile_notice_dismissed') === '1';
+      } catch (_) {}
+      if (dismissed) {
         overlay.classList.add('dismissed');
       }
       dismissBtn.addEventListener('click', () => {
         overlay.classList.add('dismissed');
-        sessionStorage.setItem('sudoku_mobile_notice_dismissed', '1');
+        try {
+          sessionStorage.setItem('sudoku_mobile_notice_dismissed', '1');
+        } catch (_) {}
       });
     }
   }
@@ -1517,6 +1981,32 @@ const App = (() => {
       });
     }
 
+    // 4b. Keyboard shortcuts modal entry & reset button
+    const openShortcutsBtn = document.getElementById('btn-settings-open-shortcuts');
+    if (openShortcutsBtn) {
+      openShortcutsBtn.addEventListener('click', () => {
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        closeModal('modal-settings');
+        listeningShortcutAction = null;
+        _renderShortcutsModal();
+        openModal('modal-shortcuts');
+      });
+    }
+
+    const resetShortcutsBtn = document.getElementById('btn-shortcuts-reset');
+    if (resetShortcutsBtn) {
+      resetShortcutsBtn.addEventListener('click', () => {
+        listeningShortcutAction = null;
+        if (typeof Storage !== 'undefined' && typeof Storage.resetKeybindings === 'function') {
+          Storage.resetKeybindings();
+        }
+        _renderShortcutsModal();
+        _syncShortcutTooltips();
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        showToast(t('shortcuts_toast_reset', isEn() ? 'Shortcuts reset to defaults!' : 'Đã khôi phục phím tắt mặc định!'));
+      });
+    }
+
     // 5. Gear button in profile header
     const gearBtn = document.getElementById('btn-settings-profile');
     if (gearBtn) {
@@ -1556,6 +2046,7 @@ const App = (() => {
           }
           closeModal('modal-settings');
           _updateHomeActions();
+          _updateDifficultyLockUI();
           showToast(t('toast_data_reset', 'Đã xóa toàn bộ dữ liệu thành công!'));
         }
       });
@@ -1599,6 +2090,11 @@ const App = (() => {
           return;
         }
 
+        // Safely save & stop any running RAM match before overwriting storage
+        if (typeof Game !== 'undefined' && typeof Game.isActive === 'function' && Game.isActive() && typeof Game.destroy === 'function') {
+          Game.destroy();
+        }
+
         const reader = new FileReader();
         reader.onload = (event) => {
           try {
@@ -1628,12 +2124,17 @@ const App = (() => {
               }
               if (soundToggle) soundToggle.checked = Storage.isSoundEnabled();
 
-              // 4. Gameplay toggles
+              // 4. Gameplay toggles & shortcuts sync
               const curSettings = Storage.getSettings();
               if (autoclearToggle) autoclearToggle.checked = curSettings.autoClearNotes !== false;
               if (sameNumToggle) sameNumToggle.checked = curSettings.highlightSame !== false;
               if (mistakesToggle) mistakesToggle.checked = curSettings.highlightMistakes !== false;
               if (fastfillToggle) fastfillToggle.checked = curSettings.fastFillDefault === true;
+              _syncShortcutTooltips();
+              const shortcutsModal = document.getElementById('modal-shortcuts');
+              if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
+                _renderShortcutsModal();
+              }
 
               // 5. Update Profile UI
               if (typeof Profile !== 'undefined') {
@@ -1641,14 +2142,17 @@ const App = (() => {
                 if (Profile.renderZodiacPicker) Profile.renderZodiacPicker();
               }
 
-              // 6. Update Lobby Continue card
+              // 6. Update Lobby Continue card & Difficulty lock UI
               _updateHomeActions();
+              _updateDifficultyLockUI();
 
               // 7. Audio & Toast feedback
               if (typeof Sound !== 'undefined' && Sound.playCorrect) Sound.playCorrect();
               showToast(t('toast_import_success', 'Đã khôi phục dữ liệu thành công!'));
+            } else if (res && res.code === 'invalid_signature') {
+              showToast(t('toast_import_tampered', isEn() ? 'Backup file is invalid or has been modified!' : 'Tệp sao lưu không hợp lệ hoặc đã bị chỉnh sửa!'), 'error', 3200);
             } else {
-              showToast(t('toast_import_invalid', 'Tệp dữ liệu không hợp lệ hoặc bị lỗi định dạng!'));
+              showToast(t('toast_import_invalid', 'Tệp dữ liệu không hợp lệ hoặc bị lỗi định dạng!'), 'error', 3000);
             }
           } catch (err) {
             console.error('Import reading error:', err);
@@ -1700,30 +2204,41 @@ const App = (() => {
       exploreBtn.addEventListener('click', navigateToLobby);
     }
 
-    // Auto-save on page unload / hide
-    window.addEventListener('beforeunload', () => {
-      if (Game.isActive()) Game.destroy();
-    });
-    window.addEventListener('pagehide', () => {
-      if (Game.isActive()) Game.destroy();
+    // Persist active match safely on page unload / hide without destroying RAM state
+    const persistActiveGame = () => {
+      if (typeof Game !== 'undefined' && Game.isActive()) {
+        if (typeof Game.save === 'function') Game.save();
+      }
+    };
+    window.addEventListener('beforeunload', persistActiveGame);
+    window.addEventListener('pagehide', persistActiveGame);
+    window.addEventListener('storagefallback', () => {
+      _warnStorageFallbackOnce();
     });
 
-    // In-game New Game button
-    const inGameNewBtn = document.getElementById('btn-in-game-new');
-    if (inGameNewBtn) {
-      inGameNewBtn.addEventListener('click', async () => {
-        if (isInteractionLocked || isStartingGame) return;
-        const st = Game.getState();
-        if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
-        const title = t('in_game_new_game_confirm_title', 'Ván chơi mới');
-        const msg = t('in_game_new_game_confirm_msg', 'Bạn có muốn bắt đầu ván mới không? (Ván hiện tại sẽ bị hủy)');
-        const ok = await confirm(title, msg);
-        if (ok) {
-          Game.abandonSaved();
-          openModal('modal-difficulty');
-        }
-      });
-    }
+    // Auto-pause active match when tab becomes hidden; stay paused on return
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      const gameScreen = document.getElementById('screen-game');
+      if (!gameScreen || !gameScreen.classList.contains('active')) return;
+      if (isInteractionLocked || isStartingGame) return;
+      if (typeof Game === 'undefined' || !Game.isActive()) return;
+      const st = Game.getState();
+      if (!st || st.isTutorial || st.isFinished || st.isGameOver || st.isPaused || (st.mistakes || 0) >= 3) return;
+      const buyHintModal = document.getElementById('modal-buy-hint');
+      const gameoverModal = document.getElementById('modal-gameover');
+      const reviveModal = document.getElementById('modal-revive');
+      if ((buyHintModal && !buyHintModal.classList.contains('hidden')) ||
+          (gameoverModal && !gameoverModal.classList.contains('hidden')) ||
+          (reviveModal && !reviveModal.classList.contains('hidden'))) {
+        return;
+      }
+      if (typeof Game.pause === 'function') {
+        Game.pause();
+      } else {
+        Game.togglePause();
+      }
+    });
 
     // Navbar tabs
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -1737,12 +2252,6 @@ const App = (() => {
     document.getElementById('btn-how-to-play').addEventListener('click', () => {
       if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
       Tutorial.show();
-    });
-
-    // New game → difficulty modal
-    document.getElementById('btn-new-game').addEventListener('click', () => {
-      if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
-      openModal('modal-difficulty');
     });
 
     // Continue game
@@ -1763,11 +2272,25 @@ const App = (() => {
     document.querySelectorAll('.diff-card').forEach(card => {
       card.addEventListener('click', () => {
         if (isStartingGame) return;
+        const diff = card.dataset.difficulty;
+        if (!_isDiffUnlocked(diff)) {
+          if (typeof Sound !== 'undefined') {
+            if (typeof Sound.playError === 'function') Sound.playError();
+            else if (typeof Sound.playTap === 'function') Sound.playTap();
+          }
+          const req = t('diff_lock_' + diff, '');
+          const name = t('diff_' + diff, diff);
+          const msg = (typeof I18n !== 'undefined' && I18n.t)
+            ? I18n.t('toast_diff_locked', { req, name })
+            : `${req} để mở khóa ${name}.`;
+          showToast(msg, 'warning', 2800);
+          return;
+        }
         closeModal('modal-difficulty');
         if (Storage.hasActiveGame() && typeof Game !== 'undefined' && typeof Game.abandonSaved === 'function') {
           Game.abandonSaved();
         }
-        _startGame(card.dataset.difficulty);
+        _startGame(diff);
       });
     });
 
@@ -1775,6 +2298,20 @@ const App = (() => {
     document.querySelectorAll('.quick-play-card').forEach(card => {
       card.addEventListener('click', async () => {
         if (isStartingGame || isPromptingStart) return;
+        const diff = card.dataset.difficulty;
+        if (!_isDiffUnlocked(diff)) {
+          if (typeof Sound !== 'undefined') {
+            if (typeof Sound.playError === 'function') Sound.playError();
+            else if (typeof Sound.playTap === 'function') Sound.playTap();
+          }
+          const req = t('diff_lock_' + diff, '');
+          const name = t('diff_' + diff, diff);
+          const msg = (typeof I18n !== 'undefined' && I18n.t)
+            ? I18n.t('toast_diff_locked', { req, name })
+            : `${req} để mở khóa ${name}.`;
+          showToast(msg, 'warning', 2800);
+          return;
+        }
         if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
         if (Storage.hasActiveGame()) {
           isPromptingStart = true;
@@ -1788,7 +2325,7 @@ const App = (() => {
             isPromptingStart = false;
           }
         }
-        _startGame(card.dataset.difficulty);
+        _startGame(diff);
       });
     });
 
@@ -1902,6 +2439,7 @@ const App = (() => {
           }
         } else {
           _consumePendingUnlockThen(() => {
+            _updateDifficultyLockUI();
             openModal('modal-difficulty');
           }, false);
         }
@@ -1958,6 +2496,8 @@ const App = (() => {
           closeBuyHintModal();
         } else if (targetId === 'modal-zodiac-unlock') {
           _closeZodiacUnlockModal(false);
+        } else if (targetId === 'modal-shortcuts') {
+          _closeShortcutsModal();
         } else if (targetId) {
           closeModal(targetId);
         }
@@ -1997,12 +2537,98 @@ const App = (() => {
           _closeZodiacUnlockModal(false);
           return;
         }
+        if (overlay.id === 'modal-shortcuts') {
+          _closeShortcutsModal();
+          return;
+        }
         overlay.classList.add('hidden');
       });
     });
 
     // Keyboard support for splash, modals & gameplay
     document.addEventListener('keydown', (e) => {
+      // Key-capture mode inside #modal-shortcuts (handled BEFORE normal modal Escape)
+      if (listeningShortcutAction) {
+        const shortcutsModal = document.getElementById('modal-shortcuts');
+        if (!shortcutsModal || shortcutsModal.classList.contains('hidden')) {
+          listeningShortcutAction = null;
+        } else {
+          e.preventDefault();
+          e.stopPropagation();
+
+          // Ignore bare modifier presses so player can press Ctrl then Z for Undo
+          if (['Shift', 'Control', 'Alt', 'Meta', 'OS'].includes(e.key)) {
+            return;
+          }
+
+          if (e.key === 'Escape') {
+            listeningShortcutAction = null;
+            _renderShortcutsModal();
+            return;
+          }
+
+          const actionId = listeningShortcutAction;
+          const allowCtrl = (actionId === 'undo');
+          let token = _eventToKeyToken(e, allowCtrl);
+          if (token && typeof Storage !== 'undefined' && typeof Storage.normalizeKeyToken === 'function') {
+            token = Storage.normalizeKeyToken(token, allowCtrl);
+          }
+
+          if (!token) {
+            listeningShortcutAction = null;
+            _renderShortcutsModal();
+            showToast(
+              t('shortcuts_toast_forbidden', isEn()
+                ? 'This key cannot be assigned (1-9, Esc, Enter, Tab are reserved).'
+                : 'Không thể gán phím này (1-9, Esc, Enter, Tab được bảo vệ).'),
+              'warning',
+              2600
+            );
+            return;
+          }
+
+          const currentKb = _getKeybindings();
+          const allActions = [...SHORTCUT_GROUPS.move, ...SHORTCUT_GROUPS.tools];
+          let conflictAction = null;
+          for (const act of allActions) {
+            if (act !== actionId && currentKb[act] === token) {
+              conflictAction = act;
+              break;
+            }
+          }
+
+          if (conflictAction) {
+            listeningShortcutAction = null;
+            _renderShortcutsModal();
+            const keyLabel = _formatKeyLabel(token);
+            const actionLabel = t('sc_' + conflictAction, conflictAction);
+            const conflictMsg = (typeof I18n !== 'undefined' && typeof I18n.t === 'function')
+              ? I18n.t('shortcuts_toast_conflict', { key: keyLabel, action: actionLabel })
+              : `Phím ${keyLabel} đang dùng cho ${actionLabel}.`;
+            showToast(conflictMsg, 'warning', 2800);
+            return;
+          }
+
+          const updated = { ...currentKb, [actionId]: token };
+          if (typeof Storage !== 'undefined' && typeof Storage.saveKeybindings === 'function') {
+            Storage.saveKeybindings(updated);
+          }
+          listeningShortcutAction = null;
+          _renderShortcutsModal();
+          _syncShortcutTooltips();
+          if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+          showToast(t('shortcuts_toast_saved', isEn() ? 'Shortcut updated!' : 'Đã cập nhật phím tắt!'), 'success', 2000);
+          return;
+        }
+      }
+
+      // Interactive Spotlight Onboarding Tour keyboard guard
+      if (typeof Tutorial !== 'undefined' && typeof Tutorial.isActive === 'function' && Tutorial.isActive()) {
+        if (typeof Tutorial.handleKeydown === 'function' && Tutorial.handleKeydown(e)) {
+          return;
+        }
+      }
+
       // Escape key handling with critical modal protection
       if (e.key === 'Escape') {
         const reviveModal = document.getElementById('modal-revive');
@@ -2035,6 +2661,8 @@ const App = (() => {
           e.preventDefault();
           if (openDismissable.id === 'modal-difficulty') {
             _handleDismissDifficultyModal();
+          } else if (openDismissable.id === 'modal-shortcuts') {
+            _closeShortcutsModal();
           } else {
             openDismissable.classList.add('hidden');
           }
@@ -2067,8 +2695,7 @@ const App = (() => {
       if (!isGameplay) return;
 
       // Block Space from triggering focused buttons on critical modals (even if Game is finished)
-      if (e.key === ' ' || e.code === 'Space') {
-        if (isTyping) return;
+      if ((e.key === ' ' || e.code === 'Space') && !isTyping) {
         const curState = Game.getState();
         const isBlockedState = !curState || curState.isFinished || curState.isGameOver || (curState.mistakes || 0) >= 3;
         if (hasOpenModal || isBlockedState) {
@@ -2077,6 +2704,21 @@ const App = (() => {
           }
           return;
         }
+      }
+
+      // Never execute gameplay shortcuts while any modal is open or user is typing
+      // (Interactive Tour keyboard pass-through is already filtered by Tutorial.handleKeydown above)
+      if (hasOpenModal || isTyping) return;
+      if (!Game.isActive()) return;
+
+      const state = Game.getState();
+      if (!state || state.isFinished || state.isGameOver || (state.mistakes || 0) >= 3) return;
+
+      const kb = _getKeybindings();
+      const eventToken = _eventToKeyToken(e, true);
+
+      // Dynamic Pause shortcut (works while paused or unpaused, blocked on 3/3 or finished)
+      if (eventToken && eventToken === kb.pause) {
         if (e.repeat) {
           e.preventDefault();
           return;
@@ -2089,64 +2731,116 @@ const App = (() => {
         return;
       }
 
-      // Never execute gameplay shortcuts while any modal is open or user is typing
-      if (hasOpenModal || isTyping) return;
-      if (!Game.isActive()) return;
-
-      const state = Game.getState();
-      if (!state || state.isPaused || state.isFinished || state.isGameOver || (state.mistakes || 0) >= 3) return;
+      if (state.isPaused) return;
 
       const key = e.key;
       const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
 
-      if (!hasModifier && key >= '1' && key <= '9') {
-        const n = parseInt(key, 10);
-        if (state.fastFillMode) {
-          Game.selectFastFillDigit(n);
-        } else {
-          Game.placeNumber(n);
+      if (state.hintOverlay || state.hintExplanation) {
+        if (!hasModifier && key === 'Escape') {
+          e.preventDefault();
+          if (typeof Game.clearHintOverlay === 'function') Game.clearHintOverlay();
+          return;
         }
-      } else if (!hasModifier && (key === 'Backspace' || key === 'Delete')) {
+        if (state.hintOverlay) {
+          if (eventToken && eventToken === kb.hintPrev) {
+            e.preventDefault();
+            if (typeof Game.prevHintStep === 'function') Game.prevHintStep();
+            return;
+          }
+          if (eventToken && eventToken === kb.hintNext) {
+            e.preventDefault();
+            if (typeof Game.nextHintStep === 'function') Game.nextHintStep();
+            return;
+          }
+        }
+      }
+
+      // Protected digits 1-9 (top row & Numpad1-9 with NumLock, plus e.code fallback for Vietnamese IME)
+      if (!hasModifier) {
+        let digitNum = null;
+        if (key && key.length === 1 && key >= '1' && key <= '9') {
+          digitNum = parseInt(key, 10);
+        } else {
+          const code = e.code || '';
+          const isImeOrEmptyKey = !key || key === 'Process' || key === 'Unidentified' || key === 'Dead' ||
+            (key.length === 1 && key.charCodeAt(0) > 127);
+          const isBoundToken = Boolean(eventToken && Object.values(kb).includes(eventToken));
+          if (/^Digit[1-9]$/.test(code) && (isImeOrEmptyKey || (!e.shiftKey && !isBoundToken))) {
+            digitNum = parseInt(code.slice(5), 10);
+          } else if (/^Numpad[1-9]$/.test(code) && isImeOrEmptyKey) {
+            digitNum = parseInt(code.slice(6), 10);
+          }
+        }
+        if (digitNum !== null) {
+          if (state.fastFillMode) {
+            Game.selectFastFillDigit(digitNum);
+          } else {
+            Game.placeNumber(digitNum);
+          }
+          return;
+        }
+      }
+
+      // Dynamic gameplay tools
+      const isEraseAlias = (
+        kb.erase === 'Backspace' &&
+        eventToken === 'Delete' &&
+        !Object.values(kb).includes('Delete')
+      );
+      if (eventToken && (eventToken === kb.erase || isEraseAlias)) {
+        e.preventDefault();
         Game.erase();
-      } else if ((key === 'z' || key === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        return;
+      }
+      if (eventToken && eventToken === kb.undo) {
         e.preventDefault();
         handleUndo();
-      } else if (!hasModifier && !e.repeat && (key === 'n' || key === 'N')) {
+        return;
+      }
+      if (eventToken && !e.repeat && eventToken === kb.notes) {
+        e.preventDefault();
         Game.toggleNotes();
-      } else if (!hasModifier && !e.repeat && (key === 'a' || key === 'A')) {
+        return;
+      }
+      if (eventToken && !e.repeat && eventToken === kb.autoNotes) {
+        e.preventDefault();
         handleToggleAutoNotes();
-      } else if (!hasModifier && !e.repeat && (key === 'f' || key === 'F')) {
+        return;
+      }
+      if (eventToken && !e.repeat && eventToken === kb.fastFill) {
+        e.preventDefault();
         Game.toggleFastFill();
-      } else if (!hasModifier && !e.repeat && (key === 'h' || key === 'H')) {
+        return;
+      }
+      if (eventToken && !e.repeat && eventToken === kb.hint) {
+        e.preventDefault();
         if ((state.hints || 0) > 0) {
           Game.useHint();
         } else {
           showBuyHintModal();
         }
+        return;
       }
 
-      // Arrow key navigation (moves cursor only; never auto-places or toggles locked digit in Fast-Fill)
-      if (!hasModifier && state.selectedCell && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) {
-        e.preventDefault();
-        let { row, col } = state.selectedCell;
-        if (key === 'ArrowUp') row = Math.max(0, row - 1);
-        else if (key === 'ArrowDown') row = Math.min(8, row + 1);
-        else if (key === 'ArrowLeft') col = Math.max(0, col - 1);
-        else if (key === 'ArrowRight') col = Math.min(8, col + 1);
-        if (state.fastFillMode) {
-          if (typeof Game.moveSelection === 'function') {
+      // Dynamic 4-way navigation (strictly preserves selectedCell guard; never auto-focuses (4, 4))
+      if (eventToken && state.selectedCell) {
+        let dr = 0;
+        let dc = 0;
+        if (eventToken === kb.moveUp) dr = -1;
+        else if (eventToken === kb.moveDown) dr = 1;
+        else if (eventToken === kb.moveLeft) dc = -1;
+        else if (eventToken === kb.moveRight) dc = 1;
+
+        if (dr !== 0 || dc !== 0) {
+          e.preventDefault();
+          const row = Math.max(0, Math.min(8, state.selectedCell.row + dr));
+          const col = Math.max(0, Math.min(8, state.selectedCell.col + dc));
+          if (state.fastFillMode) {
             Game.moveSelection(row, col);
           } else {
-            state.selectedCell = { row, col };
-            if (typeof UIBoard !== 'undefined' && typeof UIBoard.render === 'function') {
-              UIBoard.render(state);
-            }
-            if (typeof UIControls !== 'undefined' && typeof UIControls.update === 'function') {
-              UIControls.update(state);
-            }
+            Game.selectCell(row, col);
           }
-        } else {
-          Game.selectCell(row, col);
         }
       }
     });
@@ -2178,6 +2872,10 @@ const App = (() => {
     }
     if (typeof Profile !== 'undefined') {
       if (Profile.render) Profile.render();
+      const achModal = document.getElementById('modal-achievements');
+      if (achModal && !achModal.classList.contains('hidden') && Profile.renderAchievementsModal) {
+        Profile.renderAchievementsModal();
+      }
       const zodiacModal = document.getElementById('modal-zodiac');
       if (zodiacModal && !zodiacModal.classList.contains('hidden') && Profile.renderZodiacPicker) {
         Profile.renderZodiacPicker();
@@ -2188,10 +2886,6 @@ const App = (() => {
 
   function onZodiacStreakReset(res) {
     if (res && res.reset) {
-      const msg = (typeof I18n !== 'undefined' && I18n.t)
-        ? I18n.t('toast_zodiac_aries_reset')
-        : 'Ngọn lửa vừa vụt tắt - chuỗi trở về 0';
-      showToast(msg, 'warning');
       _renderHomeWhisper();
     }
   }
@@ -2207,6 +2901,7 @@ const App = (() => {
     confirm,
     showInfoModal,
     goToLobby: _goToLobby,
+    startTutorialMatch: _startTutorialMatch,
     showReviveModal,
     showBuyHintModal,
     closeBuyHintModal,
@@ -2215,7 +2910,8 @@ const App = (() => {
     renderDailyTrophy: _renderDailyTrophy,
     refreshZodiacUI,
     onZodiacStreakReset,
-    showZodiacUnlockModal
+    showZodiacUnlockModal,
+    showAchievementPopup
   };
 })();
 

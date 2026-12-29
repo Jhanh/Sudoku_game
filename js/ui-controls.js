@@ -6,12 +6,113 @@ const UIControls = (() => {
   let lastRenderedStreak = 0;
   let comboTimer = null;
 
+  const FALLBACK_KEYBINDINGS = {
+    moveUp: 'ArrowUp',
+    moveDown: 'ArrowDown',
+    moveLeft: 'ArrowLeft',
+    moveRight: 'ArrowRight',
+    notes: 'n',
+    autoNotes: 'a',
+    fastFill: 'f',
+    hint: 'h',
+    erase: 'Backspace',
+    undo: 'Ctrl+z',
+    pause: 'Space',
+    hintPrev: '[',
+    hintNext: ']'
+  };
+
+  function _t(key, fallback, params) {
+    if (typeof I18n !== 'undefined' && typeof I18n.t === 'function') {
+      const val = I18n.t(key, params || {});
+      if (val !== key || fallback === undefined) return val;
+    }
+    let str = fallback !== undefined ? fallback : key;
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      }
+    }
+    return str;
+  }
+
+  function _getActiveKeybindings() {
+    if (typeof Storage !== 'undefined' && typeof Storage.getKeybindings === 'function') {
+      return Object.assign({}, FALLBACK_KEYBINDINGS, Storage.getKeybindings());
+    }
+    return Object.assign({}, FALLBACK_KEYBINDINGS);
+  }
+
+  function formatKeyLabel(token) {
+    if (token === null || token === undefined) return '';
+    const str = String(token);
+    if (!str) return '';
+    if (str === ' ') return 'Space';
+    if (/^Ctrl\+/i.test(str)) {
+      const rest = str.slice(5);
+      return `Ctrl+${formatKeyLabel(rest)}`;
+    }
+    switch (str) {
+      case 'ArrowUp': return '↑';
+      case 'ArrowDown': return '↓';
+      case 'ArrowLeft': return '←';
+      case 'ArrowRight': return '→';
+      case 'Space': return 'Space';
+      case 'Backspace': return 'Backspace';
+      case 'Delete': return 'Del';
+      default:
+        if (/^[a-z]$/i.test(str)) return str.toUpperCase();
+        return str;
+    }
+  }
+
+  function _setTooltip(id, text) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.title = text;
+    if (typeof el.setAttribute === 'function') {
+      el.setAttribute('aria-label', text);
+    }
+  }
+
+  function syncShortcutTooltips() {
+    if (typeof document === 'undefined') return;
+    const kb = _getActiveKeybindings();
+
+    _setTooltip('btn-undo', `${_t('tool_undo', 'Hoàn tác')} (${formatKeyLabel(kb.undo)})`);
+    _setTooltip('btn-erase', `${_t('tool_erase', 'Xóa')} (${formatKeyLabel(kb.erase)})`);
+    _setTooltip('btn-hint', `${_t('sc_hint', _t('tool_hint', 'Gợi ý thông minh'))} (${formatKeyLabel(kb.hint)})`);
+    _setTooltip('btn-auto-notes', `${_t('tool_auto_notes', 'Bút chì nhanh')} (${formatKeyLabel(kb.autoNotes)})`);
+    _setTooltip('btn-notes', `${_t('tool_notes', 'Ghi chú')} (${formatKeyLabel(kb.notes)})`);
+    _setTooltip('btn-fast-fill', `${_t('tool_fast_fill', 'Tia chớp')} (${formatKeyLabel(kb.fastFill)})`);
+    _setTooltip('btn-hint-prev', `${_t('sc_hintPrev', 'Bước gợi ý trước')} (${formatKeyLabel(kb.hintPrev)})`);
+    _setTooltip('btn-hint-next', `${_t('sc_hintNext', 'Bước gợi ý tiếp theo')} (${formatKeyLabel(kb.hintNext)})`);
+
+    const st = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+    const effectivelyPaused = !!(st && st.isPaused && !st.isFinished);
+    const pauseKeyLabel = formatKeyLabel(kb.pause);
+    const pauseActionText = effectivelyPaused
+      ? _t('btn_resume', 'Tiếp tục')
+      : _t('game_paused_title', 'Tạm dừng');
+    _setTooltip('btn-pause', `${pauseActionText} [${pauseKeyLabel}]`);
+
+    const pauseSubtext = (typeof document.querySelector === 'function')
+      ? document.querySelector('#pause-overlay .pause-subtext')
+      : null;
+    if (pauseSubtext) {
+      pauseSubtext.textContent = _t('game_paused_instruction_key', `Nhấn ${pauseKeyLabel} để tiếp tục`, {
+        key: pauseKeyLabel
+      });
+    }
+  }
+
   function init() {
     _buildNumpad();
     if (!toolsBound) {
       _bindTools();
       toolsBound = true;
     }
+    syncShortcutTooltips();
     lastRenderedStreak = 0;
     if (comboTimer) {
       clearTimeout(comboTimer);
@@ -113,11 +214,39 @@ const UIControls = (() => {
       });
     }
 
+    const hintPrevBtn = document.getElementById('btn-hint-prev');
+    if (hintPrevBtn) {
+      hintPrevBtn.addEventListener('click', () => {
+        if (typeof Game !== 'undefined' && typeof Game.prevHintStep === 'function') {
+          Game.prevHintStep();
+        }
+      });
+    }
+
+    const hintNextBtn = document.getElementById('btn-hint-next');
+    if (hintNextBtn) {
+      hintNextBtn.addEventListener('click', () => {
+        if (typeof Game !== 'undefined' && typeof Game.nextHintStep === 'function') {
+          Game.nextHintStep();
+        }
+      });
+    }
+
     const closeBannerBtn = document.getElementById('btn-close-hint-banner');
     if (closeBannerBtn) {
       closeBannerBtn.addEventListener('click', () => {
-        const st = Game.getState();
-        if (st) st.hintExplanation = null;
+        if (typeof Game !== 'undefined' && typeof Game.clearHintOverlay === 'function') {
+          Game.clearHintOverlay();
+        } else {
+          const st = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+          if (st) {
+            st.hintExplanation = null;
+            st.hintOverlay = null;
+            if (typeof UIBoard !== 'undefined' && typeof UIBoard.render === 'function') {
+              UIBoard.render(st);
+            }
+          }
+        }
         const banner = document.getElementById('hint-explanation-banner');
         if (banner) banner.classList.add('hidden');
       });
@@ -160,13 +289,17 @@ const UIControls = (() => {
       popText = 'COMBO! x1.2';
       normalText = 'x1.2';
     } else if (streak === 21) {
-      iconName = 'flame';
+      iconName = 'comet';
       popText = 'SUPER! x1.5';
       normalText = 'x1.5';
     } else if (streak === 31) {
       iconName = 'biceps-flexed';
       popText = 'ULTRA! x1.7';
       normalText = 'x1.7';
+    } else if (streak >= 51) {
+      iconName = 'meteor';
+      popText = 'LEGEND! x2.5';
+      normalText = 'x2.5';
     } else if (streak >= 41) {
       iconName = 'brain-circuit';
       popText = 'MASTER! x2.0';
@@ -246,13 +379,36 @@ const UIControls = (() => {
     }
     const scoreEl = document.getElementById('info-score');
     if (scoreEl) {
-      scoreEl.textContent = state.score;
+      scoreEl.textContent = Math.max(0, state.score ?? state.rawScore ?? 0);
+    }
+
+    const debtEl = document.getElementById('info-debt');
+    if (debtEl) {
+      const rawScore = (state.rawScore !== undefined && state.rawScore !== null) ? Number(state.rawScore) : 0;
+      if (rawScore < 0) {
+        const lang = (typeof I18n !== 'undefined' && I18n.getLanguage) ? I18n.getLanguage() : 'vi';
+        const loc = lang === 'en' ? 'en-US' : 'vi-VN';
+        const amountStr = Math.abs(rawScore).toLocaleString(loc);
+        debtEl.textContent = (typeof I18n !== 'undefined' && I18n.t)
+          ? I18n.t('game_score_debt', { amount: amountStr })
+          : `Đang nợ: ${amountStr}`;
+        debtEl.classList.remove('hidden');
+      } else {
+        debtEl.textContent = '';
+        debtEl.classList.add('hidden');
+      }
     }
 
     const streakEl = document.getElementById('info-streak');
     const streak = state.correctStreak || 0;
     if (streakEl) {
-      if (streak >= 41) {
+      if (streak >= 51) {
+        streakEl.className = 'streak-badge tier-5';
+        if (!comboTimer) {
+          const icon = typeof Icons !== 'undefined' ? Icons.get('meteor', { size: 13 }) : '';
+          streakEl.innerHTML = `${icon}<span>x2.5</span>`;
+        }
+      } else if (streak >= 41) {
         streakEl.className = 'streak-badge tier-4';
         if (!comboTimer) {
           const icon = typeof Icons !== 'undefined' ? Icons.get('brain-circuit', { size: 13 }) : '';
@@ -267,7 +423,7 @@ const UIControls = (() => {
       } else if (streak >= 21) {
         streakEl.className = 'streak-badge tier-2';
         if (!comboTimer) {
-          const icon = typeof Icons !== 'undefined' ? Icons.get('flame', { size: 13 }) : '';
+          const icon = typeof Icons !== 'undefined' ? Icons.get('comet', { size: 13 }) : '';
           streakEl.innerHTML = `${icon}<span>x1.5</span>`;
         }
       } else if (streak >= 11) {
@@ -288,7 +444,9 @@ const UIControls = (() => {
 
     // Trigger visual streak pop & glow on crossing tier thresholds
     if (!effectivelyPaused && streak !== lastRenderedStreak) {
-      if (streak === 11 || streak === 21 || streak === 31 || (streak === 41 && lastRenderedStreak < 41)) {
+      if (streak === 11 || streak === 21 || streak === 31 ||
+          (streak === 41 && lastRenderedStreak < 41) ||
+          (streak === 51 && lastRenderedStreak < 51)) {
         _triggerStreakPop(streak);
       }
     }
@@ -303,15 +461,21 @@ const UIControls = (() => {
       mistakesEl.classList.toggle('mistake-danger', state.mistakes >= 3);
     }
 
-    // Pause icon toggle
+    // Pause icon toggle & dynamic shortcut tooltip
     const pauseBtn = document.getElementById('btn-pause');
     if (pauseBtn) {
+      const kb = _getActiveKeybindings();
+      const pauseKeyLabel = formatKeyLabel(kb.pause);
       if (effectivelyPaused) {
         pauseBtn.innerHTML = typeof Icons !== 'undefined' ? Icons.get('circle-play', { size: 18 }) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>';
-        pauseBtn.title = (typeof I18n !== 'undefined' ? I18n.t('btn_resume_tooltip') : 'Tiếp tục [Space]');
+        const resumeTitle = `${_t('btn_resume', 'Tiếp tục')} [${pauseKeyLabel}]`;
+        pauseBtn.title = resumeTitle;
+        if (typeof pauseBtn.setAttribute === 'function') pauseBtn.setAttribute('aria-label', resumeTitle);
       } else {
         pauseBtn.innerHTML = typeof Icons !== 'undefined' ? Icons.get('circle-pause', { size: 18 }) : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg>';
-        pauseBtn.title = (typeof I18n !== 'undefined' ? I18n.t('btn_pause_tooltip') : 'Tạm dừng [Space]');
+        const pauseTitle = `${_t('game_paused_title', 'Tạm dừng')} [${pauseKeyLabel}]`;
+        pauseBtn.title = pauseTitle;
+        if (typeof pauseBtn.setAttribute === 'function') pauseBtn.setAttribute('aria-label', pauseTitle);
       }
     }
 
@@ -364,13 +528,68 @@ const UIControls = (() => {
     const hintBadge = document.getElementById('hint-badge');
     if (hintBadge) hintBadge.textContent = state.hints;
 
-    // Hint Explanation Banner
+    // Hint Explanation Banner (Step-by-Step Hint Stepper, compact 2-row layout)
     const hintBanner = document.getElementById('hint-explanation-banner');
     const hintText = document.getElementById('hint-explanation-text');
+    const hintStepBadge = document.getElementById('hint-step-badge');
+    const hintStepper = document.getElementById('hint-stepper');
+    const hintStepCounter = document.getElementById('hint-step-counter');
+    const hintPrevBtn = document.getElementById('btn-hint-prev');
+    const hintNextBtn = document.getElementById('btn-hint-next');
+
     if (hintBanner && hintText) {
-      if (state.hintExplanation && !effectivelyPaused) {
+      const hasHint = Boolean(state.hintExplanation || state.hintOverlay);
+      if (hasHint && !effectivelyPaused) {
         const isEn = typeof I18n !== 'undefined' && I18n.getLanguage() === 'en';
-        hintText.textContent = isEn ? state.hintExplanation.reasonEn : state.hintExplanation.reasonVi;
+        const overlay = state.hintOverlay || null;
+        const steps = (overlay && Array.isArray(overlay.steps) && overlay.steps.length > 0)
+          ? overlay.steps
+          : ((overlay && Array.isArray(overlay.layers) && overlay.layers.length > 0) ? overlay.layers : []);
+        const totalSteps = steps.length;
+        const rawIdx = (overlay && Number.isInteger(overlay.activeStep)) ? overlay.activeStep : 0;
+        const activeIdx = totalSteps > 0 ? Math.max(0, Math.min(totalSteps - 1, rawIdx)) : 0;
+        const currentStep = totalSteps > 0 ? steps[activeIdx] : null;
+
+        let badgeText = '';
+        let reasonText = '';
+
+        if (currentStep) {
+          badgeText = isEn
+            ? (currentStep.techniqueEn || currentStep.technique || '')
+            : (currentStep.techniqueVi || currentStep.technique || '');
+          reasonText = isEn
+            ? (currentStep.reasonEn || currentStep.reasonVi || '')
+            : (currentStep.reasonVi || currentStep.reasonEn || '');
+        } else if (state.hintExplanation) {
+          badgeText = state.hintExplanation.technique || (isEn ? 'Direct Placement' : 'Điền trực tiếp');
+          if (!isEn && badgeText === 'Direct Placement') badgeText = 'Điền trực tiếp';
+          reasonText = isEn
+            ? (state.hintExplanation.reasonEn || state.hintExplanation.reasonVi || '')
+            : (state.hintExplanation.reasonVi || state.hintExplanation.reasonEn || '');
+        }
+
+        if (hintStepBadge) {
+          hintStepBadge.textContent = badgeText;
+        }
+        hintText.textContent = reasonText;
+
+        if (hintStepper) {
+          if (totalSteps <= 1) {
+            hintStepper.classList.add('hidden');
+          } else {
+            hintStepper.classList.remove('hidden');
+            if (hintStepCounter) {
+              hintStepCounter.textContent = `${activeIdx + 1} / ${totalSteps}`;
+            }
+            if (hintPrevBtn) {
+              hintPrevBtn.disabled = activeIdx <= 0;
+            }
+            if (hintNextBtn) {
+              hintNextBtn.disabled = activeIdx >= totalSteps - 1;
+            }
+          }
+        }
+
         hintBanner.classList.remove('hidden');
       } else {
         hintBanner.classList.add('hidden');
@@ -411,6 +630,6 @@ const UIControls = (() => {
     _renderTimer(state);
   }
 
-  return { init, update, updateTimer };
+  return { init, update, updateTimer, formatKeyLabel, syncShortcutTooltips };
 })();
 

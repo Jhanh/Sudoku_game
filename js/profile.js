@@ -3,13 +3,214 @@
    ========================================================= */
 const Profile = (() => {
 
+  const VALID_DIFFS = ['easy', 'medium', 'hard', 'expert', 'legend'];
   let currentDiff = 'easy';
+  let selectedAchSlotId = 'total_wins';
 
   function render() {
     _renderProfile();
     _renderRank();
+    _renderAchievementsCard();
     _renderStats(currentDiff);
     if (typeof Sound !== 'undefined' && Sound.updateUI) Sound.updateUI();
+  }
+
+  function _escapeAttr(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function _renderAchievementsCard() {
+    if (typeof Achievements === 'undefined' || typeof Achievements.getSnapshot !== 'function') return;
+    const lang = typeof I18n !== 'undefined' ? I18n.getLanguage() : 'vi';
+    const loc = lang === 'en' ? 'en-US' : 'vi-VN';
+    const snap = Achievements.getSnapshot(lang);
+    if (!snap) return;
+
+    const countEl = document.getElementById('profile-ach-count');
+    if (countEl) countEl.textContent = `${snap.unlockedCount || 0}/${snap.totalMilestones || 59}`;
+
+    const bonusEl = document.getElementById('profile-ach-bonus');
+    if (bonusEl) {
+      const ptsStr = Math.max(0, Number(snap.bonusScore) || 0).toLocaleString(loc);
+      bonusEl.textContent = typeof I18n !== 'undefined'
+        ? I18n.t('profile_ach_bonus', { pts: ptsStr })
+        : `+${ptsStr}đ Hồ sơ`;
+    }
+
+    const barFillEl = document.getElementById('profile-ach-bar-fill');
+    if (barFillEl) {
+      const total = snap.totalMilestones || 59;
+      const pct = total > 0 ? Math.min(100, Math.round(((snap.unlockedCount || 0) / total) * 100)) : 0;
+      barFillEl.style.width = `${pct}%`;
+    }
+
+    const showcaseEl = document.getElementById('profile-ach-showcase');
+    if (!showcaseEl) return;
+    const showcase = Array.isArray(snap.showcase) ? snap.showcase.slice(0, 5) : [];
+    const lockIcon = (typeof Icons !== 'undefined' && Icons.get) ? Icons.get('lock', { size: 13 }) : '';
+    const emptyParts = [];
+
+    for (let i = 0; i < 5; i++) {
+      const slot = showcase[i];
+      if (slot && slot.tierMeta) {
+        const tierKey = slot.tierMeta.key || 'locked';
+        const tierColor = slot.tierMeta.color || '#94A3B8';
+        const iconHtml = (typeof Icons !== 'undefined' && Icons.get)
+          ? Icons.get(slot.icon, { size: 17 })
+          : '';
+        const title = _escapeAttr(slot.groupName || slot.id);
+        emptyParts.push(
+          `<span class="ach-showcase-badge tier-${tierKey}" style="--tier-color: ${tierColor};" title="${title}">${iconHtml}</span>`
+        );
+      } else {
+        emptyParts.push(
+          `<span class="ach-showcase-badge tier-locked">${lockIcon}</span>`
+        );
+      }
+    }
+    showcaseEl.innerHTML = emptyParts.join('');
+  }
+
+  function renderAchievementsModal(slotId) {
+    if (typeof Achievements === 'undefined' || typeof Achievements.getSnapshot !== 'function') return;
+    const lang = typeof I18n !== 'undefined' ? I18n.getLanguage() : 'vi';
+    const loc = lang === 'en' ? 'en-US' : 'vi-VN';
+    const snap = Achievements.getSnapshot(lang);
+    if (!snap) return;
+
+    if (slotId) {
+      selectedAchSlotId = slotId;
+    }
+    const slots = Array.isArray(snap.slots) ? snap.slots : [];
+    if (!slots.some(s => s.id === selectedAchSlotId) && slots.length > 0) {
+      selectedAchSlotId = slots[0].id;
+    }
+
+    const countEl = document.getElementById('ach-modal-count');
+    if (countEl) countEl.textContent = `${snap.unlockedCount || 0}/${snap.totalMilestones || 59}`;
+
+    const bonusEl = document.getElementById('ach-modal-bonus');
+    if (bonusEl) {
+      const ptsStr = Math.max(0, Number(snap.bonusScore) || 0).toLocaleString(loc);
+      bonusEl.textContent = typeof I18n !== 'undefined'
+        ? I18n.t('profile_ach_bonus', { pts: ptsStr })
+        : `+${ptsStr}đ Hồ sơ`;
+    }
+
+    const gridEl = document.getElementById('ach-modal-grid');
+    if (gridEl) {
+      gridEl.innerHTML = '';
+      const checkSvg = (typeof Icons !== 'undefined' && Icons.get) ? Icons.get('check', { size: 11 }) : '';
+
+      slots.forEach(slot => {
+        const tierKey = (slot.tierMeta && slot.tierMeta.key) ? slot.tierMeta.key : 'locked';
+        const tierColor = (slot.tierMeta && slot.tierMeta.color) ? slot.tierMeta.color : '#94A3B8';
+        const isSelected = slot.id === selectedAchSlotId;
+        const isCompleted = Boolean(slot.isCompleted);
+
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = `ach-slot-tile tier-${tierKey}`
+          + (isSelected ? ' is-selected' : '')
+          + (isCompleted ? ' is-completed' : '');
+        tile.dataset.slotId = slot.id;
+        tile.style.setProperty('--tier-color', tierColor);
+        tile.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+        const iconHtml = (typeof Icons !== 'undefined' && Icons.get)
+          ? Icons.get(slot.icon, { size: 22 })
+          : '';
+        const badgeContent = isCompleted
+          ? `${checkSvg}<span>${slot.unlockedCount}/${slot.totalCount}</span>`
+          : `${slot.unlockedCount}/${slot.totalCount}`;
+
+        tile.innerHTML = `
+          <span class="ach-slot-icon" aria-hidden="true">${iconHtml}</span>
+          <span class="ach-slot-name">${_escapeAttr(slot.groupName || slot.id)}</span>
+          <span class="ach-slot-counter">${badgeContent}</span>
+        `;
+
+        tile.addEventListener('click', () => {
+          if (selectedAchSlotId === slot.id) return;
+          selectedAchSlotId = slot.id;
+          if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+          renderAchievementsModal(slot.id);
+        });
+
+        gridEl.appendChild(tile);
+      });
+    }
+
+    const detailEl = document.getElementById('ach-detail-panel');
+    if (!detailEl) return;
+    const detail = (typeof Achievements.getSlotDetail === 'function')
+      ? Achievements.getSlotDetail(selectedAchSlotId, lang)
+      : slots.find(s => s.id === selectedAchSlotId);
+    if (!detail) {
+      detailEl.innerHTML = '';
+      return;
+    }
+
+    const dTierKey = (detail.tierMeta && detail.tierMeta.key) ? detail.tierMeta.key : 'locked';
+    const dTierColor = (detail.tierMeta && detail.tierMeta.color) ? detail.tierMeta.color : '#94A3B8';
+    const dIcon = (typeof Icons !== 'undefined' && Icons.get) ? Icons.get(detail.icon, { size: 24 }) : '';
+    const tierLabel = typeof I18n !== 'undefined' ? I18n.t('ach_tier_' + dTierKey) : dTierKey;
+    const ptsSuffix = typeof I18n !== 'undefined' ? I18n.t('ach_pts_suffix') : 'đ';
+    const groupBonusLabel = typeof I18n !== 'undefined' ? I18n.t('ach_group_bonus') : 'Thưởng nhóm:';
+    const doneText = typeof I18n !== 'undefined' ? I18n.t('ach_progress_done') : 'Đã hoàn thành';
+    const checkIcon = (typeof Icons !== 'undefined' && Icons.get) ? Icons.get('check', { size: 14 }) : '';
+    const lockIcon = (typeof Icons !== 'undefined' && Icons.get) ? Icons.get('lock', { size: 13 }) : '';
+
+    const earnedStr = Math.max(0, Number(detail.earnedBonus) || 0).toLocaleString(loc);
+    const maxStr = Math.max(0, Number(detail.maxBonus) || 0).toLocaleString(loc);
+
+    const milestones = Array.isArray(detail.milestones) ? detail.milestones : [];
+    const itemsHtml = milestones.map(m => {
+      const mTierKey = (m.tierMeta && m.tierMeta.key) ? m.tierMeta.key : (m.unlocked ? dTierKey : 'locked');
+      const mTierColor = (m.tierMeta && m.tierMeta.color) ? m.tierMeta.color : (m.unlocked ? dTierColor : '#94A3B8');
+      const rewardStr = Math.max(0, Number(m.reward) || 0).toLocaleString(loc);
+      const progressText = m.unlocked ? doneText : (m.progressLabel || `${m.current || 0}/${m.target || 1}`);
+      const statusIcon = m.unlocked ? checkIcon : lockIcon;
+
+      return `
+        <div class="ach-milestone-item tier-${mTierKey}${m.unlocked ? ' is-unlocked' : ' is-locked'}" style="--tier-color: ${mTierColor};">
+          <span class="ach-milestone-status" aria-hidden="true">${statusIcon}</span>
+          <div class="ach-milestone-info">
+            <div class="ach-milestone-top">
+              <span class="ach-milestone-name">${_escapeAttr(m.name || m.id)}</span>
+              <span class="ach-milestone-reward">+${rewardStr}${ptsSuffix}</span>
+            </div>
+            <div class="ach-milestone-desc">${_escapeAttr(m.desc || '')}</div>
+            <div class="ach-milestone-progress">${_escapeAttr(progressText)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    detailEl.innerHTML = `
+      <div class="ach-detail-header">
+        <span class="ach-detail-badge tier-${dTierKey}" style="--tier-color: ${dTierColor};" aria-hidden="true">${dIcon}</span>
+        <div class="ach-detail-heading">
+          <h3 class="ach-detail-title">${_escapeAttr(detail.groupName || detail.id)}</h3>
+          <div class="ach-detail-meta">
+            <span class="ach-detail-tier-pill tier-${dTierKey}" style="--tier-color: ${dTierColor};">${_escapeAttr(tierLabel)}</span>
+            <span class="ach-detail-bonus">${_escapeAttr(groupBonusLabel)} <strong>+${earnedStr} / ${maxStr}${ptsSuffix}</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="ach-milestone-list">${itemsHtml}</div>
+    `;
+  }
+
+  function openAchievementsModal(slotId) {
+    if (typeof Achievements === 'undefined' || typeof Achievements.getSnapshot !== 'function') return;
+    renderAchievementsModal(slotId || selectedAchSlotId);
+    const modal = document.getElementById('modal-achievements');
+    if (modal) modal.classList.remove('hidden');
   }
 
   function _getZodiacDisplayName(activeId) {
@@ -203,14 +404,14 @@ const Profile = (() => {
   }
 
   const RANKS = [
-    { level: 1, key: 'profile_rank_1', icon: 'sprout', minScore: 0, nextScore: 5000 },
-    { level: 2, key: 'profile_rank_2', icon: 'clover', minScore: 5000, nextScore: 15000 },
-    { level: 3, key: 'profile_rank_3', icon: 'pickaxe', minScore: 15000, nextScore: 40000 },
-    { level: 4, key: 'profile_rank_4', icon: 'galaxy', minScore: 40000, nextScore: 100000 },
-    { level: 5, key: 'profile_rank_5', icon: 'rocket', minScore: 100000, nextScore: 250000 },
-    { level: 6, key: 'profile_rank_6', icon: 'sparkles', minScore: 250000, nextScore: 650000 },
-    { level: 7, key: 'profile_rank_7', icon: 'brain', minScore: 650000, nextScore: 1500000 },
-    { level: 8, key: 'profile_rank_8', icon: 'crown', minScore: 1500000, nextScore: 3000000 },
+    { level: 1, key: 'profile_rank_1', icon: 'feather', minScore: 0, nextScore: 5000 },
+    { level: 2, key: 'profile_rank_2', icon: 'compass', minScore: 5000, nextScore: 15000 },
+    { level: 3, key: 'profile_rank_3', icon: 'shield-half', minScore: 15000, nextScore: 40000 },
+    { level: 4, key: 'profile_rank_4', icon: 'eye', minScore: 40000, nextScore: 100000 },
+    { level: 5, key: 'profile_rank_5', icon: 'swords', minScore: 100000, nextScore: 250000 },
+    { level: 6, key: 'profile_rank_6', icon: 'orbit', minScore: 250000, nextScore: 650000 },
+    { level: 7, key: 'profile_rank_7', icon: 'chess-knight', minScore: 650000, nextScore: 1500000 },
+    { level: 8, key: 'profile_rank_8', icon: 'laurel-wreath', minScore: 1500000, nextScore: 3000000 },
     { level: 9, key: 'profile_rank_9', icon: 'chess-queen', minScore: 3000000, nextScore: null }
   ];
 
@@ -220,7 +421,7 @@ const Profile = (() => {
       rawTotal = Storage.getTotalPermanentScore();
     } else if (typeof Storage !== 'undefined' && typeof Storage.getStats === 'function') {
       const stats = Storage.getStats();
-      rawTotal = (stats.easy?.totalScore || 0) + (stats.medium?.totalScore || 0) + (stats.hard?.totalScore || 0);
+      rawTotal = VALID_DIFFS.reduce((sum, d) => sum + ((stats[d] && stats[d].totalScore) || 0), 0);
     }
     const totalScore = Math.max(0, Number(rawTotal) || 0);
 
@@ -343,13 +544,13 @@ const Profile = (() => {
         highlight: true
       },
       {
-        icon: 'gem',
+        icon: 'shield-check',
         label: typeof I18n !== 'undefined' ? I18n.t('stat_perfect_wins') : 'Thắng hoàn hảo',
         value: s.perfectWins || 0,
         highlight: true
       },
       {
-        icon: 'target',
+        icon: 'trending-up',
         label: typeof I18n !== 'undefined' ? I18n.t('stat_current_streak') : 'Chuỗi thắng hiện tại',
         value: s.currentStreak || 0
       },
@@ -377,7 +578,7 @@ const Profile = (() => {
     // Card 1: Chiến tích thi đấu
     const cardAchievements = document.createElement('div');
     cardAchievements.className = 'stats-group-card';
-    const iconTrophy = typeof Icons !== 'undefined' ? Icons.get('award', { size: 18 }) : '';
+    const iconTrophy = typeof Icons !== 'undefined' ? Icons.get('medal', { size: 18 }) : '';
     cardAchievements.innerHTML = `
       <div class="stats-group-header">
         <span class="stats-group-icon">${iconTrophy}</span>
@@ -402,7 +603,7 @@ const Profile = (() => {
     // Card 2: Kỷ lục thời gian
     const cardTime = document.createElement('div');
     cardTime.className = 'stats-group-card';
-    const iconClock = typeof Icons !== 'undefined' ? Icons.get('clock', { size: 18 }) : '';
+    const iconClock = typeof Icons !== 'undefined' ? Icons.get('hourglass', { size: 18 }) : '';
     cardTime.innerHTML = `
       <div class="stats-group-header">
         <span class="stats-group-icon">${iconClock}</span>
@@ -426,8 +627,8 @@ const Profile = (() => {
   }
 
   function setDifficulty(diff) {
-    currentDiff = diff;
-    _renderStats(diff);
+    currentDiff = VALID_DIFFS.includes(diff) ? diff : 'easy';
+    _renderStats(currentDiff);
   }
 
   function _formatHMS(totalSeconds) {
@@ -500,6 +701,15 @@ const Profile = (() => {
           const section = document.getElementById('name-edit-section');
           if (section) section.classList.add('hidden');
         }
+      });
+    }
+
+    // Achievements card trigger
+    const openAchBtn = document.getElementById('btn-open-achievements');
+    if (openAchBtn) {
+      openAchBtn.addEventListener('click', () => {
+        if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        openAchievementsModal();
       });
     }
 
@@ -586,5 +796,13 @@ const Profile = (() => {
     }
   }
 
-  return { render, bindEvents, setDifficulty, openZodiacModal, renderZodiacPicker };
+  return {
+    render,
+    bindEvents,
+    setDifficulty,
+    openZodiacModal,
+    renderZodiacPicker,
+    openAchievementsModal,
+    renderAchievementsModal
+  };
 })();
