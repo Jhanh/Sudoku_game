@@ -1,70 +1,59 @@
-# 📐 Tài liệu kiến trúc & sơ đồ hệ thống (Sudoku Web)
+# Tài liệu kiến trúc hệ thống - Sudoku Web
 
-Chào mừng bạn đến với tài liệu kiến trúc của dự án **Sudoku Web** (Pure Vanilla JavaScript).
-
-Thư mục này cung cấp hệ thống sơ đồ trực quan chuẩn **Mermaid.js**, giúp các nhà phát triển và cộng tác viên nắm bắt nhanh bức tranh tổng thể cũng như luồng xử lý chi tiết bên trong trò chơi.
+Bộ tài liệu này trình bày kiến trúc kỹ thuật của **Sudoku Web** (100% Pure Vanilla HTML5, CSS3 và ES6+ JavaScript, Zero Dependencies) thông qua các sơ đồ **Mermaid** được tách gọn theo từng chủ đề để dễ theo dõi trực tiếp trên GitHub.
 
 ---
 
-## 🗺️ 1. Sơ đồ tổng thể hệ thống (Master system map)
-
-Sơ đồ dưới đây mô phỏng sự tương tác giữa **4 phân hệ cốt lõi** của ứng dụng. Bạn có thể mở từng tài liệu chuyên đề ở mục 2 để xem sơ đồ chi tiết của từng phân hệ.
+## 1. Bức tranh tổng thể 4 phân hệ
 
 ```mermaid
-flowchart TB
-    classDef domainUI fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0369A1;
-    classDef domainLogic fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#92400E;
-    classDef domainState fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
-    classDef domainService fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
+flowchart LR
+    classDef ui fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0369A1;
+    classDef logic fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#92400E;
+    classDef state fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
+    classDef infra fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
 
-    subgraph SUB_UI ["🖥️ 1. Phân hệ giao diện & tương tác (Serene Porcelain UI)"]
-        UI_BOX["4 tab sảnh chính (Trang chủ, Thử thách ngày, Biến thể, Hồ sơ),<br/>12 cung hoàng đạo bí ẩn & Lời thì thầm theo mùa, Bàn cờ sứ 9x9, Numpad 3x3 & hộp thoại<br/>(UIBoard, UIControls, Profile, Tutorial, Variants, Icons, Zodiac)"]
-    end
-    class SUB_UI,UI_BOX domainUI;
+    UI["1. Trình diễn & giao diện<br/>Bàn cờ 9x9, 4 sảnh, hộp thoại,<br/>7 tệp CSS, 100 icon SVG"]
+    LOGIC["2. Logic & thuật toán lõi<br/>Game, bộ giải K01-K25,<br/>sinh đề Hybrid, Thành tựu"]
+    STATE["3. Điều phối & vòng đời<br/>Router SPA, phím tắt,<br/>khóa 3 lỗi & hộp thoại"]
+    INFRA["4. Dịch vụ nền & lưu trữ<br/>10 khóa LocalStorage, JSON,<br/>11 SFX Web Audio, I18n"]
 
-    subgraph SUB_LOGIC ["⚙️ 2. Phân hệ logic cốt lõi & thuật toán (Core Logic & Engine)"]
-        LOGIC_BOX["Luật Sudoku, sinh đề ngẫu nhiên & theo hạt giống ngày (PRNG),<br/>chấm độ khó logic, Gợi ý thông minh, tính điểm & chống gian lận<br/>(Game, SudokuEngine)"]
-    end
-    class SUB_LOGIC,LOGIC_BOX domainLogic;
+    UI -->|"Thao tác người chơi"| LOGIC
+    LOGIC -->|"Callback cập nhật UI"| UI
+    LOGIC <-->|"Chuyển trạng thái ván"| STATE
+    STATE -->|"Điều hướng & khóa bảo vệ"| UI
+    LOGIC -->|"Lưu tiến trình & kỷ lục"| INFRA
+    INFRA -->|"Âm thanh, chủ đề, ngôn ngữ"| UI
 
-    subgraph SUB_STATE ["🔄 3. Phân hệ điều phối vòng đời & trạng thái (Navigation & Lifecycle)"]
-        STATE_BOX["Điều hướng SPA, chế độ Thường / Tia chớp / Ghi chú / Bút chì nhanh,<br/>giới hạn 3 mạng lỗi sai, hộp thoại Hồi sinh, Đổi gợi ý & Tạm dừng<br/>(App, Modal Guards, Keyboard Controller)"]
-    end
-    class SUB_STATE,STATE_BOX domainState;
-
-    subgraph SUB_SERV ["💾 4. Phân hệ dịch vụ nền & lưu trữ (Infrastructure & Services)"]
-        SERV_BOX["Lưu ván dở, lịch sử Thử thách ngày trọn đời, điểm Hồ sơ vĩnh viễn,<br/>nhật ký Easter Egg 12 cung, sao lưu/khôi phục JSON, âm thanh Web Audio & đa ngôn ngữ<br/>(Storage, Sound, I18n)"]
-    end
-    class SUB_SERV,SERV_BOX domainService;
-
-    UI_BOX ==>|"Gửi thao tác người chơi (chọn ô, điền số, chuyển tab, phím tắt)"| LOGIC_BOX
-    LOGIC_BOX ==>|"Phát tín hiệu cập nhật trạng thái để hiển thị tức thì"| UI_BOX
-
-    LOGIC_BOX <-->|"Kích hoạt chuyển trạng thái (Tạm dừng, Hồi sinh, Kết thúc ván)"| STATE_BOX
-    STATE_BOX ==>|"Điều hướng màn hình, khóa tương tác an toàn & mở hộp thoại"| UI_BOX
-
-    LOGIC_BOX ==>|"Lưu ván dở, ghi nhận kỷ lục, cúp tháng & điểm Hồ sơ"| SERV_BOX
-    SERV_BOX ==>|"Phát âm thanh SFX, đồng bộ cài đặt, chủ đề & ngôn ngữ"| UI_BOX
+    class UI ui;
+    class LOGIC logic;
+    class STATE state;
+    class INFRA infra;
 ```
 
 ---
 
-## 📚 2. Danh mục các sơ đồ chuyên sâu
+## 2. Bản đồ tài liệu chuyên sâu
 
-Toàn bộ kiến trúc nội bộ được phân tách mạch lạc thành 4 tài liệu chuyên đề:
+Mỗi chủ đề được tách riêng thành một tài liệu gọn gàng với các sơ đồ cỡ vừa, dễ phóng to và tra cứu:
 
-| STT | Tài liệu chuyên sâu | Nội dung mô hình hóa | Liên kết |
+| STT | Tài liệu | Nội dung chính | Liên kết |
 |:---:|:---|:---|:---:|
-| **01** | **Kiến trúc phân tầng 13 module** | Phân tầng Presentation, Business Logic và Infrastructure theo chuẩn Module Pattern (IIFE), trách nhiệm 13 module JS (bao gồm hệ thống 12 cung hoàng đạo), 7 tệp CSS và danh mục API công khai. | [Xem sơ đồ 01](01_component_architecture.md) |
-| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng 4 sảnh chính, cơ chế khám phá 12 cung hoàng đạo (thẻ bí ẩn `???`, vinh danh Style A), hộp thoại thông tin một nút bấm, chuyển đổi chế độ chơi và vòng đời 3 mạng lỗi / Hồi sinh. | [Xem sơ đồ 02](02_game_state_lifecycle.md) |
-| **03** | **Luồng dữ liệu & trình tự tương tác** | Biểu đồ tuần tự khi điền số (kèm tự xóa ghi chú theo cài đặt), bảo vệ ô đúng khi Xóa, vòng lặp Tia chớp, thuật toán sinh đề và luồng đánh thức Easter Egg 12 cung theo mùa. | [Xem sơ đồ 03](03_data_flow_and_sequences.md) |
-| **04** | **Mô hình dữ liệu & hệ thống tính điểm** | Cấu trúc 9 khóa LocalStorage (bao gồm lịch sử Thử thách ngày, tiến trình Easter Egg `sudoku_zodiac_easter` và điểm Hồ sơ), đường ống tính điểm cuối ván và quy trình sao lưu / khôi phục JSON. | [Xem sơ đồ 04](04_storage_and_scoring_models.md) |
+| **01** | **Kiến trúc phân tầng & module** | Mô hình 3 tầng, quan hệ giữa 14 module JS IIFE và cấu trúc nạp 7 tệp CSS. | [01_component_architecture.md](01_component_architecture.md) |
+| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng SPA 4 sảnh, chế độ nhập liệu, Gợi ý Kiểu 2 và vòng đời 3 mạng lỗi. | [02_game_state_lifecycle.md](02_game_state_lifecycle.md) |
+| **03** | **Thuật toán Sudoku & Gợi ý Kiểu 2** | Hệ 25 kỹ thuật `K01 - K25`, chấm độ khó kép, chiến lược sinh đề Lai Hybrid và trình tự Gợi ý từng bước (cắt tỉa nhân quả). | [03_sudoku_engine_and_hints.md](03_sudoku_engine_and_hints.md) |
+| **04** | **Luồng thi đấu, Thành tựu & Thử thách ngày** | Trình tự điền số, nợ điểm `rawScore`, hoàn tác an toàn và luồng tổng kết chiến thắng. | [04_gameplay_and_progression_flows.md](04_gameplay_and_progression_flows.md) |
+| **05** | **Mô hình dữ liệu & hệ thống tính điểm** | Lược đồ 10 khóa `localStorage`, đường ống tính điểm chung cuộc và sao lưu JSON nguyên tử. | [05_storage_and_scoring_models.md](05_storage_and_scoring_models.md) |
+| **-** | **Cẩm nang người chơi (Word)** | Tài liệu tra cứu đầy đủ quy tắc, 5 độ khó, 9 bậc danh hiệu, 59 mốc Thành tựu và phím tắt. | [Sudoku.docx](Sudoku.docx) |
 
 ---
 
-## 🛠️ 3. Nguyên tắc thiết kế cốt lõi
+## 3. Nguyên tắc kiến trúc cốt lõi
 
-1. **Pure Vanilla JS (Zero Dependencies):** Toàn bộ ứng dụng vận hành trực tiếp trên trình duyệt từ tệp `index.html` mà không cần công cụ đóng gói hay thư viện ngoài.
-2. **Module Pattern & đóng gói độc lập:** Cả 13 tệp JavaScript đều được đóng gói trong closure IIFE riêng biệt, bảo vệ trạng thái nội bộ và giao tiếp qua API rõ ràng.
-3. **Single Source of Truth:** Module `Game` giữ vai trò nguồn trạng thái duy nhất cho ván đấu đang diễn ra, đồng bộ ra `UIBoard` và `UIControls` thông qua cơ chế callback phản ứng.
-4. **Lưu trữ bền vững & di động:** Tự động lưu sau mỗi nước đi vào `localStorage` kèm bộ nhớ đệm dự phòng và cơ chế xuất/nhập tệp `.json` đầy đủ giữa các thiết bị.
+- **Zero Dependencies:** Toàn bộ trò chơi chạy trực tiếp từ `index.html` mà không cần framework, bundler hay máy chủ trung gian.
+
+- **Module Pattern (IIFE):** Mỗi tệp trong `js/` đóng gói phạm vi riêng, chỉ phơi bày giao diện lập trình (API) tối giản để tránh xung đột biến toàn cục.
+
+- **Single Source of Truth:** Module `Game` (`js/game.js`) là nguồn sở hữu duy nhất của trạng thái ván đấu; các module giao diện chỉ lắng nghe callback để kết xuất lại DOM.
+
+- **Lưu trữ bản địa an toàn:** Mọi tiến trình được ghi tự động vào `localStorage` kèm bộ đệm RAM dự phòng và hỗ trợ xuất/nhập tệp `.json` có kiểm định toàn vẹn.

@@ -1,9 +1,8 @@
-# Operating System & IDE
+# Operating System
 desktop.ini
 .DS_Store
-.vscode/
+Thumbs.db
 
-# Local Testing & Roadmaps
+# Logs & Archives
 *.log
 *.zip
-releases/
