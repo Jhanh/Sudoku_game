@@ -14,7 +14,7 @@
 .profile-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* User & Profile Cards - Porcelain Elevation */
@@ -34,7 +34,7 @@
 .profile-user-card {
   background: var(--zodiac-card-grad, linear-gradient(135deg, #1e3a8a 0%, #2563eb 52%, #7c3aed 100%));
   border: 1px solid rgba(255, 255, 255, 0.24);
-  padding: 20px;
+  padding: 16px 18px;
   box-shadow: var(--zodiac-card-shadow, 0 14px 30px -6px rgba(37, 99, 235, 0.32), 0 6px 12px -4px rgba(124, 58, 237, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28));
   color: #ffffff;
   position: relative;
@@ -323,8 +323,8 @@
 .profile-rank-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px;
+  gap: 10px;
+  padding: 14px 18px;
 }
 
 .rank-card-header {
@@ -446,6 +446,271 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ===== Profile Achievements Showcase Card ===== */
+.profile-achievements-card {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 18px;
+  color: var(--text);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.profile-achievements-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-light);
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.14), var(--inset-highlight);
+}
+
+[data-theme="dark"] .profile-achievements-card:hover {
+  box-shadow: 0 12px 26px -8px rgba(2, 6, 23, 0.55), var(--inset-highlight);
+}
+
+.profile-achievements-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.profile-achievements-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ach-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.ach-card-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ach-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #D97706;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+[data-theme="dark"] .ach-card-icon {
+  color: #FBBF24;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+.ach-card-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.ach-card-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.ach-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ach-card-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-bg);
+  border: 1px solid var(--primary-ring);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ach-card-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.profile-achievements-card:hover .ach-card-chevron {
+  color: var(--primary);
+  transform: translateX(2px);
+}
+
+.ach-card-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.ach-card-bonus {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ach-card-progress-bar {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.ach-card-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B, var(--primary));
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ach-showcase-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.ach-showcase-badge {
+  --tier-color: #94A3B8;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tier-color);
+  background: color-mix(in srgb, var(--tier-color) 14%, var(--surface-subtle));
+  border: 1px solid color-mix(in srgb, var(--tier-color) 42%, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-theme="dark"] .ach-showcase-badge {
+  background: color-mix(in srgb, var(--tier-color) 20%, rgba(15, 23, 42, 0.65));
+  border-color: color-mix(in srgb, var(--tier-color) 52%, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ach-showcase-badge svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.ach-showcase-badge.tier-locked {
+  --tier-color: #94A3B8;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-strong);
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-locked {
+  background: rgba(15, 23, 42, 0.52);
+  border-color: rgba(148, 163, 184, 0.24);
+  opacity: 0.55;
+}
+
+.ach-showcase-badge.tier-bronze {
+  --tier-color: #C05638;
+  color: #9A3412;
+  background: color-mix(in srgb, #C05638 13%, #FFF8F5);
+  border-color: color-mix(in srgb, #C05638 48%, var(--border));
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-bronze {
+  color: #F2967C;
+  background: color-mix(in srgb, #C05638 22%, rgba(15, 23, 42, 0.65));
+  border-color: color-mix(in srgb, #C05638 56%, rgba(255, 255, 255, 0.08));
+}
+
+.ach-showcase-badge.tier-silver {
+  --tier-color: #5B6E87;
+  color: #334155;
+  background: linear-gradient(135deg, #FFFFFF 0%, #E6EDF5 100%);
+  border-color: #64748B;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(71, 85, 105, 0.14);
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-silver {
+  color: #E2E8F0;
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.24) 0%, rgba(51, 65, 85, 0.56) 100%);
+  border-color: rgba(203, 213, 225, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.ach-showcase-badge.tier-gold {
+  --tier-color: #EAB308;
+  color: #A16207;
+  background: linear-gradient(135deg, #FEFCE8 0%, #FEF3C7 100%);
+  border-color: #EAB308;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(234, 179, 8, 0.16);
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-gold {
+  color: #FDE047;
+  background: color-mix(in srgb, #EAB308 20%, rgba(15, 23, 42, 0.65));
+  border-color: color-mix(in srgb, #EAB308 56%, rgba(255, 255, 255, 0.08));
+}
+
+.ach-showcase-badge.tier-emerald {
+  --tier-color: #10B981;
+  color: #059669;
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-emerald {
+  color: #6EE7B7;
+}
+
+.ach-showcase-badge.tier-diamond {
+  --tier-color: #0EA5E9;
+  color: #0284C7;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-diamond {
+  color: #38BDF8;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ach-showcase-badge.tier-special {
+  --tier-color: #8B5CF6;
+  color: #7C3AED;
+}
+
+[data-theme="dark"] .ach-showcase-badge.tier-special {
+  color: #C4B5FD;
+}
+
 /* ===== Right Column (Main Dashboard) ===== */
 .profile-main {
   display: flex;
@@ -468,17 +733,18 @@
 
 .diff-tab {
   flex: 1;
-  padding: 8px 16px;
+  padding: 8px 8px;
   border: 1px solid transparent;
   background: transparent;
   border-radius: 10px;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   font-family: inherit;
   text-align: center;
+  white-space: nowrap;
 }
 
 .diff-tab:hover {

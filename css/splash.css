@@ -106,7 +106,7 @@
   pointer-events: auto !important;
   touch-action: manipulation;
   background: #FFFFFF;
-  color: var(--primary);
+  color: var(--primary-lip, #2563EB);
   font-size: 1.1rem;
   font-weight: 600;
   padding: 16px 36px;

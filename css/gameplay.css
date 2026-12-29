@@ -30,6 +30,7 @@
   display: flex;
   flex: 1;
   justify-content: center;
+  align-items: flex-start;
   gap: 16px;
 }
 
@@ -37,6 +38,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 2px;
 }
 
@@ -46,18 +48,27 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   font-weight: 500;
+  line-height: 1.2;
 }
 
 .info-value {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text);
+  line-height: 1.2;
+}
+
+#info-difficulty {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 .score-row {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-height: 24px;
 }
 
 .streak-badge {
@@ -97,6 +108,52 @@
   box-shadow: 0 0 6px rgba(124, 58, 237, 0.25);
 }
 
+.streak-badge.tier-5 {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+  gap: 3px;
+}
+
+.streak-badge.tier-5 svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .streak-badge.tier-5 {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.32) 0%, rgba(180, 83, 9, 0.42) 100%);
+  color: #FDE68A;
+  border-color: #FBBF24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.38);
+}
+
+.debt-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #D97706;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-badge.hidden {
+  display: none !important;
+}
+
+[data-theme="dark"] .debt-badge {
+  color: #FBBF24;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.38);
+}
+
 /* Streak Milestone Glow & Pop (Task P1-03 Option 2) */
 .streak-badge.streak-pop-flash {
   animation: streakBadgePop 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -112,6 +169,10 @@
 
 .streak-badge.tier-4.streak-pop-flash {
   box-shadow: 0 0 15px rgba(139, 92, 246, 0.85), 0 0 5px rgba(109, 40, 217, 1);
+}
+
+.streak-badge.tier-5.streak-pop-flash {
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.92), 0 0 6px rgba(217, 119, 6, 1);
 }
 
 @keyframes streakBadgePop {
@@ -136,12 +197,24 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  min-height: 24px;
 }
 
 .timer-row {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
+}
+
+.timer-row .btn-icon-sm {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .timer-row svg {
@@ -156,6 +229,8 @@
   justify-content: flex-end;
   gap: 4px;
   min-width: 66px;
+  min-height: 24px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -182,10 +257,6 @@
 #info-timer.timer-paused .timer-pause-icon {
   opacity: 1;
   transform: scale(1);
-}
-
-.mistake-display.has-errors {
-  color: var(--error);
 }
 
 .mistake-warning {
@@ -276,25 +347,24 @@
   align-items: center;
 }
 
-/* ===== Hint Explanation Banner ===== */
+/* ===== Hint Explanation Banner (Compact Fixed 2-Row Stepper) ===== */
 .hint-explanation-banner {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 5px;
   width: 100%;
   max-width: 450px;
-  margin-bottom: 12px;
-  padding: 9px 13px;
+  margin-bottom: 10px;
+  padding: 8px 11px;
   background: var(--nav-active-bg);
   border: 1px solid var(--primary-light);
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   line-height: 1.38;
   box-shadow: 0 4px 12px var(--primary-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   box-sizing: border-box;
-  animation: hintBannerFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: hintBannerFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="dark"] .hint-explanation-banner {
@@ -308,10 +378,18 @@
   display: none !important;
 }
 
-.hint-banner-content {
+.hint-banner-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 24px;
+}
+
+.hint-banner-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
 }
@@ -324,24 +402,143 @@
   flex-shrink: 0;
 }
 
-.hint-banner-text {
-  font-weight: 500;
+.hint-step-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--primary-bg);
+  border: 1px solid var(--primary-ring);
+  color: var(--primary);
+  font-size: 0.73rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+[data-theme="dark"] .hint-step-badge {
+  color: var(--primary-light);
+}
+
+.hint-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hint-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.hint-stepper.hidden {
+  display: none !important;
+}
+
+[data-theme="dark"] .hint-stepper {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.btn-hint-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+  flex-shrink: 0;
+}
+
+.btn-hint-step svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.btn-hint-step:hover:not(:disabled) {
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+[data-theme="dark"] .btn-hint-step:hover:not(:disabled) {
+  color: var(--primary-light);
+}
+
+.btn-hint-step:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.btn-hint-step:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.hint-step-counter {
+  min-width: 34px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  user-select: none;
+}
+
+.hint-banner-text {
+  font-weight: 500;
+  font-size: 0.79rem;
+  line-height: 1.38;
+  min-height: 2.76em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  color: var(--text);
+}
+
 .btn-hint-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   background: none;
   border: none;
   color: inherit;
-  opacity: 0.65;
-  font-size: 0.85rem;
+  opacity: 0.68;
   cursor: pointer;
-  padding: 2px 6px;
+  padding: 0;
   border-radius: 6px;
   transition: opacity 0.2s ease, background 0.2s ease;
   line-height: 1;
   flex-shrink: 0;
+}
+
+.btn-hint-close svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 .btn-hint-close:hover {
@@ -494,17 +691,13 @@
   font-weight: 500;
 }
 
-[data-theme="dark"] .cell.given .cell-value {
-  color: var(--cell-given, #F8FAFC) !important;
-}
-
-[data-theme="dark"] .cell.user .cell-value {
-  color: var(--cell-user, #60A5FA) !important;
-}
-
 .cell.error .cell-value {
   color: var(--error, #EF4444) !important;
   font-weight: 600;
+}
+
+[data-theme="dark"] .cell.error .cell-value {
+  color: var(--error, #F87171) !important;
 }
 
 .cell.error {
@@ -540,6 +733,135 @@
   100% {
     background: var(--surface);
   }
+}
+
+/* ===== Hint Type 2 Technique Overlay (Step-by-Step) ===== */
+.cell.hint-dimmed {
+  background: var(--surface-subtle);
+}
+
+.cell.hint-dimmed .cell-value {
+  opacity: 0.36;
+}
+
+.cell.hint-dimmed .cell-notes {
+  opacity: 0.32;
+}
+
+[data-theme="dark"] .cell.hint-dimmed {
+  background: rgba(2, 6, 23, 0.32);
+}
+
+[data-theme="dark"] .cell.hint-dimmed .cell-value {
+  opacity: 0.38;
+}
+
+[data-theme="dark"] .cell.hint-dimmed .cell-notes {
+  opacity: 0.32;
+}
+
+.cell.hint-pattern {
+  background: rgba(99, 102, 241, 0.14) !important;
+  box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.65);
+  z-index: 2;
+}
+
+[data-theme="dark"] .cell.hint-pattern {
+  background: rgba(99, 102, 241, 0.22) !important;
+  box-shadow: inset 0 0 0 2px rgba(129, 140, 248, 0.72);
+}
+
+.cell.hint-pattern-secondary {
+  background: rgba(56, 189, 248, 0.10) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.45);
+  z-index: 1;
+}
+
+[data-theme="dark"] .cell.hint-pattern-secondary {
+  background: rgba(56, 189, 248, 0.16) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(125, 211, 252, 0.55);
+}
+
+.cell.hint-pivot {
+  background: rgba(245, 158, 11, 0.18) !important;
+  box-shadow: inset 0 0 0 2px #F59E0B !important;
+  z-index: 3;
+}
+
+[data-theme="dark"] .cell.hint-pivot {
+  background: rgba(245, 158, 11, 0.24) !important;
+  box-shadow: inset 0 0 0 2px #FBBF24 !important;
+}
+
+.cell.hint-color-a {
+  background: rgba(20, 184, 166, 0.18) !important;
+  box-shadow: inset 0 0 0 2px #14B8A6;
+  z-index: 2;
+}
+
+[data-theme="dark"] .cell.hint-color-a {
+  background: rgba(20, 184, 166, 0.24) !important;
+  box-shadow: inset 0 0 0 2px #2DD4BF;
+}
+
+.cell.hint-color-b {
+  background: rgba(168, 85, 247, 0.18) !important;
+  box-shadow: inset 0 0 0 2px #A855F7;
+  z-index: 2;
+}
+
+[data-theme="dark"] .cell.hint-color-b {
+  background: rgba(168, 85, 247, 0.24) !important;
+  box-shadow: inset 0 0 0 2px #C084FC;
+}
+
+/* Target cell: soft emerald outline on earlier steps 1..N-1 */
+.cell.hint-target {
+  background: rgba(16, 185, 129, 0.08) !important;
+  box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.56) !important;
+  z-index: 3;
+}
+
+[data-theme="dark"] .cell.hint-target {
+  background: rgba(16, 185, 129, 0.12) !important;
+  box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.62) !important;
+}
+
+/* Target cell on final step N/N: prominent emerald highlight */
+.cell.hint-target.hint-target-final {
+  background: rgba(16, 185, 129, 0.22) !important;
+  box-shadow: inset 0 0 0 2.5px #10B981 !important;
+  z-index: 4;
+}
+
+[data-theme="dark"] .cell.hint-target.hint-target-final {
+  background: rgba(16, 185, 129, 0.28) !important;
+  box-shadow: inset 0 0 0 2.5px #34D399 !important;
+}
+
+.cell-notes .note.note-pattern {
+  background: rgba(99, 102, 241, 0.22);
+  color: #3730A3;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .cell-notes .note.note-pattern {
+  background: rgba(99, 102, 241, 0.34);
+  color: #C7D2FE;
+}
+
+.cell-notes .note.note-eliminated {
+  text-decoration: line-through;
+  background: rgba(239, 68, 68, 0.20);
+  color: #B91C1C;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .cell-notes .note.note-eliminated {
+  background: rgba(239, 68, 68, 0.30);
+  color: #FCA5A5;
 }
 
 /* ===== Cell Content ===== */
@@ -578,18 +900,19 @@
   visibility: hidden;
 }
 
-/* Highlight candidate note matching selected/active digit */
+/* Highlight candidate note matching selected/active digit (Muted Tonal Fill) */
 .cell-notes .note.note-highlighted {
-  background: var(--primary) !important;
+  background: color-mix(in srgb, var(--primary) 90%, #FFFFFF) !important;
   color: #FFFFFF !important;
   border-radius: 3px;
-  font-weight: 700;
-  box-shadow: 0 1px 2px var(--primary-shadow);
+  font-weight: 600;
+  box-shadow: none;
 }
 
 [data-theme="dark"] .cell-notes .note.note-highlighted {
-  background: var(--primary-dark) !important;
-  color: #FFFFFF !important;
+  background: color-mix(in srgb, var(--primary) 54%, var(--surface)) !important;
+  color: #F8FAFC !important;
+  box-shadow: none;
 }
 
 /* Conflict flash for manual note placement collision (1.2s: 2 gentle blue pulses via overlay) */
@@ -657,8 +980,7 @@
 #screen-game.interaction-locked #numpad,
 #screen-game.interaction-locked .tools-row,
 #screen-game.interaction-locked #btn-pause,
-#screen-game.interaction-locked #btn-give-up-header,
-#screen-game.interaction-locked #btn-in-game-new {
+#screen-game.interaction-locked #btn-give-up-header {
   pointer-events: none !important;
 }
 
