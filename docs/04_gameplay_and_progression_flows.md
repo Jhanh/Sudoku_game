@@ -46,7 +46,7 @@ sequenceDiagram
     end
 ```
 
-- **Hoàn tác ghi chú lân cận & Bút chì nhanh (`A`):** Khi hoàn tác một nước điền đúng, hệ thống tự động khôi phục các ghi chú ứng viên từng bị `autoClearNotes` xóa ở cùng hàng, cột và khối `3x3` (với điều kiện ô lân cận còn trống và không xung đột). Thao tác bật / tắt *Bút chì nhanh (`A`)* cũng ghi mốc hoàn tác gọn (tối đa `5` mốc) để tránh mất ghi chú thủ công mà vẫn giữ nguyên trần tốc độ `x1.50` cho toàn trận đấu.
+- **Hoàn tác ghi chú lân cận & Bút chì nhanh (`A`):** Khi hoàn tác một nước điền đúng, hệ thống tự động khôi phục các ghi chú ứng viên từng bị `autoClearNotes` xóa ở toàn bộ các ô lân cận theo `TopologyConfig` (mặc định cùng hàng, cột và khối `3x3`, với điều kiện ô lân cận còn trống và không xung đột). Thao tác bật / tắt *Bút chì nhanh (`A`)* cũng ghi mốc hoàn tác gọn (tối đa `5` mốc) để tránh mất ghi chú thủ công mà vẫn giữ nguyên trần tốc độ `x1.50` cho toàn trận đấu.
 
 - **Tự động tạm dừng & lưu an toàn khi chuyển tab:** Khi tab trình duyệt bị ẩn (`visibilitychange`), ván đấu thật đang chạy tự động tạm dừng đồng hồ và lưu ngay vào bộ nhớ cục bộ (giữ nguyên trạng thái tạm dừng khi người chơi quay lại). Các sự kiện rời trang (`beforeunload` / `pagehide`) chỉ thực hiện lưu tiến độ mà không hủy trạng thái trận đấu trong bộ nhớ RAM.
 

@@ -1,15 +1,15 @@
 # 🧩 Sudoku Web
 
 <p align="center">
-  <b>Trò chơi Sudoku rèn luyện tư duy chuyên biệt cho PC - xây dựng 100% bằng HTML5, CSS3 và Pure Vanilla JavaScript (Zero Dependencies).</b>
+  <b>Trò chơi Sudoku rèn luyện tư duy cho PC, Laptop, Máy tính bảng và Điện thoại - xây dựng 100% bằng HTML5, CSS3 và Pure Vanilla JavaScript (Zero Dependencies).</b>
   <br>
-  <i>Chơi ngay trên trình duyệt hoặc tải về mở trực tiếp <code>index.html</code> - hoạt động hoàn toàn ngoại tuyến, không cần cài đặt.</i>
+  <i>Chơi ngay trên trình duyệt, cài đặt ra màn hình chính như ứng dụng độc lập hoặc tải về mở trực tiếp <code>index.html</code> ngoại tuyến.</i>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Pure%20JS-ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript">
   <img src="https://img.shields.io/badge/Dependencies-0-brightgreen?style=flat-square" alt="Zero Dependencies">
-  <img src="https://img.shields.io/badge/PC%20First-1366x768+-0284C7?style=flat-square" alt="PC First">
+  <img src="https://img.shields.io/badge/Responsive-PC%20%7C%20Tablet%20%7C%20Mobile-0284C7?style=flat-square" alt="Responsive Multi-Device">
   <img src="https://img.shields.io/badge/Audio-Web%20Audio%20API-8B5CF6?style=flat-square" alt="Web Audio API">
   <img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue?style=flat-square" alt="License">
 </p>
@@ -30,19 +30,25 @@
 
 - **Tiến trình dài hạn & Thử thách hàng ngày ngoại tuyến:** Gồm `9` cấp bậc danh hiệu, `59` mốc Thành tựu lũy tiến và lịch **Thử thách hàng ngày** hoạt động hoàn toàn ngoại tuyến với độ khó thích ứng theo trình độ cùng `5` hình thái cúp tháng theo mùa.
 
-- **Trải nghiệm tinh chỉnh chuyên sâu cho PC:** Hướng dẫn tương tác khoét sáng kèm ván chơi thử trực tiếp cho người mới, chế độ **Tia chớp (`F`)** giữ cố định bố cục Numpad theo trí nhớ cơ bắp, **Bút chì nhanh (`A`)**, tùy chỉnh tự do `13` phím tắt trong Cài đặt, giao diện *Serene Porcelain* dịu mắt (Sáng / Tối, song ngữ Việt / Anh), âm thanh tổng hợp thời gian thực bằng Web Audio API, sao lưu `.json` gọn nhẹ có chữ ký xác thực toàn vẹn - cùng nhiều bất ngờ ẩn giấu chờ người chơi tự khám phá.
+- **Trải nghiệm mượt mà trên đa thiết bị (PC, Laptop, Máy tính bảng & Điện thoại):** Tự động thích ứng bố cục theo từng màn hình - gọn gàng trên cửa sổ trình duyệt máy tính (kể cả khi không bật toàn màn hình `F11`), thoáng rộng trên máy tính bảng và tối ưu thao tác một tay trên điện thoại (thanh trạng thái `2` hàng gọn nhẹ, `1` hàng `6` công cụ và `1` hàng phím số `1 - 9` thân thiện cảm ứng).
+
+- **In bàn cờ ra giấy A4 & cài đặt như ứng dụng (PWA):** Nhấn `Ctrl + P` hoặc chọn **In bàn cờ** trong màn hình Tạm dừng để in bản A4 nền trắng tinh chỉ gồm đề gốc (tự ẩn ghi chú, tô sáng và nền tối). Khi truy cập đường dẫn web trên điện thoại hoặc Chrome / Edge máy tính, bạn có thể chọn **Thêm vào màn hình chính / Cài đặt ứng dụng** để mở toàn màn hình độc lập với biểu tượng lưới `3x3` và thanh trạng thái đồng bộ màu chủ đề.
+
+- **Công cụ tối ưu & giao diện *Serene Porcelain*:** Hướng dẫn tương tác khoét sáng kèm ván chơi thử trực tiếp cho người mới, chế độ **Tia chớp (`F`)** giữ cố định bố cục Numpad theo trí nhớ cơ bắp, **Bút chì nhanh (`A`)**, tùy chỉnh tự do `13` phím tắt trong Cài đặt trên máy tính, giao diện Sáng / Tối, song ngữ Việt / Anh, âm thanh tổng hợp thời gian thực bằng Web Audio API, sao lưu `.json` gọn nhẹ có chữ ký xác thực toàn vẹn - cùng nhiều bất ngờ ẩn giấu chờ người chơi tự khám phá.
 
 ---
 
 ## 🚀 Bắt đầu chơi
 
-- **Chơi trực tuyến:** Truy cập trực tiếp [jhanh.github.io/Sudoku_game](https://jhanh.github.io/Sudoku_game/).
+- **Chơi trực tuyến:** Truy cập trực tiếp [jhanh.github.io/Sudoku_game](https://jhanh.github.io/Sudoku_game/) trên PC, Laptop, Máy tính bảng hoặc Điện thoại.
 
-- **Chơi ngoại tuyến:** Tải mã nguồn hoặc gói `.zip` tại mục **Releases**, giải nén và mở tệp `index.html` bằng trình duyệt bất kỳ (Chrome, Edge, Firefox, Brave, Safari...).
+- **Cài đặt như ứng dụng (PWA):** Mở đường dẫn web ở trên bằng trình duyệt di động (Android / iOS) hoặc Chrome / Edge trên máy tính, chọn **Thêm vào màn hình chính** / **Cài đặt ứng dụng** để mở toàn màn hình độc lập với biểu tượng lưới `3x3`.
+
+- **Chơi ngoại tuyến:** Tải mã nguồn hoặc gói `.zip` tại mục **Releases**, giải nén và mở trực tiếp tệp `index.html` bằng trình duyệt bất kỳ (Chrome, Edge, Firefox, Brave, Safari...) - hoạt động 100% không cần mạng hay máy chủ cục bộ.
 
 ---
 
-## ⌨️ Phím tắt mặc định
+## ⌨️ Phím tắt mặc định (PC / Laptop)
 
 Toàn bộ `13` phím di chuyển và công cụ đều có thể tùy chỉnh tại **Cài đặt -> Phím tắt** (tự chống trùng phím, đồng bộ gợi nhớ trên nút bấm và có nút khôi phục mặc định):
 
@@ -55,6 +61,7 @@ Toàn bộ `13` phím di chuyển và công cụ đều có thể tùy chỉnh t
 | `Esc` | Đóng lớp phủ Gợi ý hoặc hộp thoại hiện hành |
 | `Backspace` / `Delete` | Xóa số sai hoặc ghi chú |
 | `Ctrl + Z` | Hoàn tác |
+| `Ctrl + P` | In bàn cờ hiện tại ra giấy A4 (chỉ gồm đề gốc trên nền trắng sạch) |
 | `Space` | Tạm dừng / tiếp tục |
 | `↑` `↓` `←` `→` | Di chuyển ô chọn trên bàn cờ |
 
@@ -66,7 +73,10 @@ Dự án tổ chức theo kiến trúc thuần HTML5 / CSS3 / ES6+ dạng module
 
 ```text
 Sudoku_game/
-├── index.html                               # Khung SPA chính: 4 sảnh, bàn cờ và hệ thống hộp thoại
+├── index.html                               # Khung SPA chính: 4 sảnh, bàn cờ, lớp in A4 và hộp thoại
+├── manifest.json                            # Cấu hình PWA hỗ trợ cài đặt ra màn hình chính (standalone)
+├── assets/
+│   └── icons/                               # Bộ biểu tượng PWA & iOS (icon.svg, 192px, 512px, apple-touch-icon)
 ├── css/
 │   ├── main.css                             # Biến thiết kế Serene Porcelain, bảng màu Sáng/Tối và chủ đề ẩn
 │   ├── splash.css                           # Màn hình chào mừng và hiệu ứng chuyển cảnh
@@ -74,27 +84,28 @@ Sudoku_game/
 │   ├── daily.css                            # Sảnh Thử thách hàng ngày, lịch tháng và sân khấu cúp
 │   ├── gameplay.css                         # Lưới 9x9, thanh trạng thái, bảng công cụ và lớp phủ gợi ý
 │   ├── modals.css                           # Hộp thoại Cài đặt, phím tắt, sao lưu và xác nhận
-│   └── profile.css                          # Sảnh Hồ sơ, thành tựu và thống kê cá nhân
+│   ├── profile.css                          # Sảnh Hồ sơ, thành tựu và thống kê cá nhân
+│   └── responsive.css                       # Bố cục thích ứng PC/Tablet/Mobile, tối ưu cảm ứng và in giấy A4
 ├── js/
 │   ├── storage.js                           # Lưu trữ localStorage, mở khóa vĩnh viễn và sao lưu JSON ký toàn vẹn
-│   ├── icons.js                             # 100 biểu tượng SVG 24x24 nội tuyến chuẩn hóa
-│   ├── zodiac.js                            # Hệ thống chủ đề ẩn, bảng màu và hiệu ứng nền đặc biệt
-│   ├── i18n.js                              # Hệ thống song ngữ Việt / Anh đối xứng
-│   ├── achievements.js                      # 12 nhóm với 59 mốc thành tựu lũy tiến
+│   ├── icons.js                             # 101 biểu tượng SVG 24x24 chuẩn hóa (80 Lucide + 21 Tabler)
+│   ├── zodiac.js                            # Hệ thống chủ đề ẩn, hiệu ứng nền và đồng bộ màu theme-color
+│   ├── i18n.js                              # Hệ thống song ngữ Việt / Anh đối xứng (406 khóa)
+│   ├── achievements.js                      # 16 nhóm với 59 mốc thành tựu lũy tiến
 │   ├── sound.js                             # Tổng hợp âm thanh thời gian thực qua Web Audio API
-│   ├── sudoku-engine.js                     # Sinh đề, kiểm định duy nhất nghiệm, 25 kỹ thuật giải và gợi ý
+│   ├── sudoku-engine.js                     # TopologyConfig, sinh đề Hybrid, 25 kỹ thuật giải và gợi ý
 │   ├── game.js                              # Quản lý trạng thái trận đấu, tính điểm, combo, hoàn tác và luật chơi
-│   ├── ui-board.js                          # Hiển thị bàn cờ 9x9, ghi chú và trình chiếu gợi ý từng bước
-│   ├── ui-controls.js                       # Bảng số Numpad, nút công cụ và trạng thái chế độ chơi
-│   ├── tutorial.js                          # Hướng dẫn tương tác khoét sáng và ván chơi thử tách biệt
+│   ├── ui-board.js                          # Hiển thị bàn cờ 9x9, biên vùng động, ghi chú và trình chiếu gợi ý
+│   ├── ui-controls.js                       # Bảng số Numpad, nút công cụ, trạng thái chế độ chơi và nút in A4
+│   ├── tutorial.js                          # Hướng dẫn tương tác khoét sáng thích ứng đa màn hình và ván thử
 │   ├── profile.js                           # Thống kê, danh hiệu, thành tựu và giao diện Hồ sơ
-│   ├── variants.js                          # Bộ biến đổi đẳng cấu đề bài tốc độ cao
-│   └── app.js                               # Điều phối sảnh, sự kiện bàn phím, cài đặt và vòng đời ứng dụng
+│   ├── variants.js                          # Sảnh giới thiệu 4 biến thể Sudoku và hộp thoại tra cứu luật chơi
+│   └── app.js                               # Điều phối sảnh, phím tắt, in A4, cài đặt và vòng đời ứng dụng
 ├── docs/
 │   ├── README.md                            # Mục lục tài liệu kiến trúc và sơ đồ hệ thống
-│   ├── 01_component_architecture.md         # Kiến trúc thành phần và phụ thuộc giữa 14 module JS
-│   ├── 02_game_state_lifecycle.md           # Vòng đời trạng thái trận đấu và chuyển màn hình
-│   ├── 03_sudoku_engine_and_hints.md        # Cơ chế sinh đề, chấm độ khó và gợi ý từng bước
+│   ├── 01_component_architecture.md         # Kiến trúc thành phần, 14 module JS và 8 tệp CSS
+│   ├── 02_game_state_lifecycle.md           # Vòng đời trạng thái trận đấu, in A4 và chuyển màn hình
+│   ├── 03_sudoku_engine_and_hints.md        # Bộ giải K01-K25, TopologyConfig và gợi ý từng bước
 │   ├── 04_gameplay_and_progression_flows.md # Luồng gameplay, Thử thách hàng ngày và thành tựu
 │   ├── 05_storage_and_scoring_models.md     # Mô hình dữ liệu lưu trữ và công thức tính điểm
 │   └── Sudoku.docx                          # Cẩm nang người chơi chi tiết

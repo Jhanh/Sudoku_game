@@ -58,6 +58,7 @@ erDiagram
 
     SAVED_GAME {
         string difficulty "easy..legend"
+        string variantId "Biến thể tô-pô (mặc định classic)"
         int_array puzzle "81 ô đề gốc"
         int_array current "81 ô hiện tại"
         int_array solution "81 ô đáp án"

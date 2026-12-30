@@ -1,6 +1,6 @@
 # 01. Kiến trúc phân tầng & bản đồ module
 
-Tài liệu này chia nhỏ kiến trúc của **Sudoku Web** thành 3 góc nhìn độc lập: tổng quan 3 tầng, sơ đồ kết nối giữa các module JavaScript lõi, và kiến trúc 7 tệp CSS.
+Tài liệu này chia nhỏ kiến trúc của **Sudoku Web** thành 3 góc nhìn độc lập: tổng quan 3 tầng, sơ đồ kết nối giữa các module JavaScript lõi, và kiến trúc 8 tệp CSS kèm PWA Manifest.
 
 ---
 
@@ -12,9 +12,9 @@ flowchart TB
     classDef logic fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#92400E;
     classDef infra fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
 
-    L1["Tầng trình diễn (Presentation)<br/>index.html, 7 tệp CSS<br/>UIBoard, UIControls, Profile, Tutorial, Variants"]
-    L2["Tầng nghiệp vụ & thuật toán (Business Logic)<br/>App, Game, SudokuEngine, Achievements"]
-    L3["Tầng dịch vụ nền & hạ tầng (Infrastructure)<br/>Storage, Sound, I18n, Icons, Zodiac"]
+    L1["Tầng trình diễn (Presentation)<br/>index.html, manifest.json, assets/icons/, 8 tệp CSS<br/>UIBoard, UIControls, Profile, Tutorial, Variants"]
+    L2["Tầng nghiệp vụ & thuật toán (Business Logic)<br/>App, Game, SudokuEngine (TopologyConfig), Achievements"]
+    L3["Tầng dịch vụ nền & hạ tầng (Infrastructure)<br/>Storage, Sound, I18n, Icons (101 SVG), Zodiac"]
 
     L1 ==>|"Sự kiện chuột, bàn phím & điều hướng"| L2
     L2 ==>|"Callback cập nhật trạng thái DOM"| L1
@@ -40,11 +40,11 @@ flowchart LR
 
     APP["App.js<br/>(Router & phím tắt)"]
     GAME["Game.js<br/>(Single Source of Truth)"]
-    ENG["SudokuEngine.js<br/>(K01-K25 & Hybrid)"]
+    ENG["SudokuEngine.js<br/>(TopologyConfig, K01-K25 & Hybrid)"]
     ACH["Achievements.js<br/>(16 ô / 59 mốc)"]
 
-    BOARD["UIBoard.js<br/>(81 ô & Hint Overlay)"]
-    CTRL["UIControls.js<br/>(Numpad & HUD)"]
+    BOARD["UIBoard.js<br/>(81 ô, biên vùng động & Hint)"]
+    CTRL["UIControls.js<br/>(Numpad, HUD & nút in A4)"]
     PROF["Profile.js<br/>(Hồ sơ & Thành tựu)"]
 
     STOR["Storage.js<br/>(10 khóa & JSON)"]
@@ -78,37 +78,39 @@ Các tệp được nạp tuần tự cuối thẻ `<body>` trong `index.html` n
 | Thứ tự | Module | Tệp nguồn | Vai trò chính |
 |:---:|:---|:---|:---|
 | 1 | `Storage` | `js/storage.js` | Lưu trữ `10` khóa `localStorage` (kèm bộ nhớ RAM dự phòng & cảnh báo), `13` phím tắt tùy chỉnh trong cài đặt, mở khóa độ khó vĩnh viễn và sao lưu JSON `v3.0` gọn nhẹ có chữ ký toàn vẹn & kiểm tra nhất quán. |
-| 2 | `Icons` | `js/icons.js` | Kho `100` biểu tượng vector `24x24` chuẩn hóa (`79` Lucide + `21` Tabler Icons) thích ứng `currentColor`. |
-| 3 | `Zodiac` | `js/zodiac.js` | Quản lý bảng màu chủ đề theo mùa (gồm sắc độ tối hoàng hôn dịu mắt), phông nền chòm sao 3 lớp cho sảnh chế độ Tối, hào quang 4 nguyên tố SVG quanh bàn cờ 3D và đồng bộ `[data-zodiac]`. |
-| 4 | `I18n` | `js/i18n.js` | Chuyển đổi song ngữ tức thì Việt - Anh (`408` khóa đối xứng) có hỗ trợ nội suy tham số. |
+| 2 | `Icons` | `js/icons.js` | Kho `101` biểu tượng vector `24x24` chuẩn hóa (`80` Lucide + `21` Tabler Icons) thích ứng `currentColor`. |
+| 3 | `Zodiac` | `js/zodiac.js` | Quản lý bảng màu chủ đề theo mùa (gồm sắc độ tối hoàng hôn dịu mắt), phông nền chòm sao 3 lớp cho sảnh chế độ Tối, hào quang 4 nguyên tố SVG quanh bàn cờ 3D, đồng bộ `[data-zodiac]` và cập nhật tự động `<meta name="theme-color">` (`syncThemeColor()`). |
+| 4 | `I18n` | `js/i18n.js` | Chuyển đổi song ngữ tức thì Việt - Anh (`406` khóa đối xứng) có hỗ trợ nội suy tham số. |
 | 5 | `Achievements` | `js/achievements.js` | Hệ thống Thành tựu `16` ô / `59` mốc con (`168.250đ`), cô lập Thử thách ngày và cộng hưởng mở khóa độ khó. |
 | 6 | `Sound` | `js/sound.js` | Bộ tổng hợp `11` hiệu ứng âm thanh Web Audio API định tuyến qua `DynamicsCompressorNode`. |
-| 7 | `SudokuEngine` | `js/sudoku-engine.js` | Bộ giải `25` kỹ thuật thuần logic `K01 - K25`, chấm độ khó kép, sinh đề Lai Hybrid (`140` đề gốc kiểm định), Gợi ý Kiểu 2 từng bước có cắt tỉa nhân quả và chọn độ khó Daily động. |
-| 8 | `Game` | `js/game.js` | Nguồn trạng thái ván đấu duy nhất: `5` độ khó, nợ `rawScore`, Combo `6` bậc, Hồi sinh, điều hướng từng bước gợi ý, chống gian lận và chế độ ván chơi thử cô lập (`isTutorial`). |
-| 9 | `UIBoard` | `js/ui-board.js` | Kết xuất `81` ô bàn cờ có cache DOM, lớp phủ gợi ý từng bước kèm làm dịu ô ngoài mẫu hình, chống xung đột màu *Tia chớp* và hoạt ảnh sóng mở màn Euclid. |
-| 10 | `UIControls` | `js/ui-controls.js` | Thanh thông số, nhãn nợ dịu, Numpad `3x3` cố định vị trí, `6` công cụ đồng bộ gợi nhớ phím tắt động và banner giải thích gợi ý `2` tầng cố định (`◀ 1 / N ▶`). |
-| 11 | `Tutorial` | `js/tutorial.js` | Hướng dẫn tương tác khoét sáng `9` bước + ván chơi thử cô lập trên bàn cờ thật (song ngữ VI/EN). |
-| 12 | `Profile` | `js/profile.js` | Sảnh Hồ sơ PC `1` màn hình, `9` bậc danh hiệu, `5` tab độ khó, biểu đồ Donut và hộp thoại Thành tựu `4x4`. |
+| 7 | `SudokuEngine` | `js/sudoku-engine.js` | Kiến trúc tô-pô tổng quát `TopologyConfig` (`CLASSIC_TOPOLOGY`, `createTopology`, `TOPOLOGIES` registry), bộ giải `25` kỹ thuật thuần logic `K01 - K25`, chấm độ khó kép, sinh đề Lai Hybrid (`140` đề gốc kiểm định), Gợi ý Kiểu 2 từng bước có cắt tỉa nhân quả và chọn độ khó Daily động. |
+| 8 | `Game` | `js/game.js` | Nguồn trạng thái ván đấu duy nhất: `5` độ khó, `variantId` (mặc định `'classic'`) tra cứu `TopologyConfig` cho xung đột / xóa ghi chú ô lân cận / hoàn thành nhóm, nợ `rawScore`, Combo `6` bậc, Hồi sinh, điều hướng từng bước gợi ý, chống gian lận và chế độ ván chơi thử cô lập (`isTutorial`). |
+| 9 | `UIBoard` | `js/ui-board.js` | Kết xuất `81` ô bàn cờ có cache DOM, đường biên khối động theo `topology.regionMap` (`.box-right` / `.box-bottom`), tô sáng ô lân cận qua `SudokuEngine.arePeers`, hỗ trợ `topology.renderHooks`, lớp phủ gợi ý từng bước và hoạt ảnh sóng mở màn Euclid. |
+| 10 | `UIControls` | `js/ui-controls.js` | Thanh thông số, nhãn nợ dịu, Numpad giữ cố định vị trí, `6` công cụ đồng bộ gợi nhớ phím tắt động, nút **In bàn cờ** trên màn hình Tạm dừng và banner giải thích gợi ý `2` tầng cố định (`◀ 1 / N ▶`). |
+| 11 | `Tutorial` | `js/tutorial.js` | Hướng dẫn tương tác khoét sáng `9` bước + ván chơi thử cô lập trên bàn cờ thật (song ngữ VI/EN), tự định vị thích ứng trên màn hình hẹp (`< 768px`) và tự ẩn gợi ý phím tắt trên thiết bị cảm ứng. |
+| 12 | `Profile` | `js/profile.js` | Sảnh Hồ sơ thích ứng đa màn hình, `9` bậc danh hiệu, `5` tab độ khó, biểu đồ Donut và hộp thoại Thành tựu `4x4`. |
 | 13 | `Variants` | `js/variants.js` | Sảnh giới thiệu `4` biến thể Sudoku kèm hộp thoại tra cứu luật chơi. |
-| 14 | `App` | `js/app.js` | Điều phối SPA `4` sảnh (`body[data-screen]`), lịch Thử thách ngày cùng `5` cúp tháng SVG, hộp thoại hệ thống (gồm Cài đặt phím tắt `#modal-shortcuts`, tổng kết thời gian trận đấu) và điều phối phím tắt toàn cục. |
+| 14 | `App` | `js/app.js` | Điều phối SPA `4` sảnh (`body[data-screen]`), lịch Thử thách ngày cùng `5` cúp tháng SVG, luồng in bàn cờ A4 (`App.printBoard()` cùng `beforeprint` / `afterprint`), hộp thoại hệ thống (gồm Cài đặt phím tắt `#modal-shortcuts`) và điều phối phím tắt toàn cục. |
 
 ---
 
-## 4. Kiến trúc 7 tệp CSS (Serene Sky & Tactile Porcelain)
+## 4. Kiến trúc 8 tệp CSS & tài nguyên PWA
 
 ```mermaid
 flowchart LR
     classDef base fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#312E81;
     classDef screen fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0369A1;
     classDef overlay fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
+    classDef adapt fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
 
     MAIN["main.css<br/>Tokens Sáng/Tối & chủ đề"]
     SPLASH["splash.css<br/>Màn hình chào"]
     LOBBY["lobby.css<br/>Trang chủ, Biến thể, Dock"]
     DAILY["daily.css<br/>Lịch ngày & 5 cúp tháng"]
     GAME["gameplay.css<br/>Bàn cờ, Hint & Numpad"]
-    PROF["profile.css<br/>Hồ sơ 2 cột & 5 tab"]
+    PROF["profile.css<br/>Hồ sơ & 5 tab"]
     MOD["modals.css<br/>Hộp thoại, Khoét sáng, Thành tựu & Toast"]
+    RESP["responsive.css<br/>Đa thiết bị (PC/Tablet/Mobile)<br/>& @media print giấy A4"]
 
     MAIN --> SPLASH
     MAIN --> LOBBY
@@ -116,12 +118,18 @@ flowchart LR
     MAIN --> GAME
     MAIN --> PROF
     MAIN --> MOD
+    SPLASH & LOBBY & DAILY & GAME & PROF & MOD --> RESP
 
     class MAIN base;
     class SPLASH,LOBBY,DAILY,GAME,PROF screen;
     class MOD overlay;
+    class RESP adapt;
 ```
 
-- **`css/main.css`:** Khai báo hệ biến màu `:root`, `[data-theme="dark"]`, các bảng màu chủ đề `[data-zodiac]` với sắc độ tối dịu mắt kèm `4` họa tiết khí quyển theo nguyên tố, lớp phông nền chòm sao toàn màn hình (hiển thị riêng trên `4` sảnh ở chế độ Tối, nền ván đấu luôn sạch tuyệt đối), token bàn cờ 3D Isometric (`--iso-*`), độ nổi bề mặt sứ (`Porcelain Elevation`), phím bấm xúc giác và lớp thông báo màn hình PC (`< 820px`).
+- **`css/main.css`:** Khai báo hệ biến màu `:root`, `[data-theme="dark"]`, các bảng màu chủ đề `[data-zodiac]` với sắc độ tối dịu mắt kèm `4` họa tiết khí quyển theo nguyên tố, lớp phông nền chòm sao toàn màn hình (hiển thị riêng trên `4` sảnh ở chế độ Tối, nền ván đấu luôn sạch tuyệt đối), token bàn cờ 3D Isometric (`--iso-*`), độ nổi bề mặt sứ (`Porcelain Elevation`) và phím bấm xúc giác.
 
-- **6 tệp theo màn hình & lớp phủ (`splash`, `lobby`, `daily`, `gameplay`, `profile`, `modals`):** Cô lập bố cục theo từng khu vực, bảo đảm các sảnh chính đạt `0` cuộn dọc trên màn hình laptop phổ thông (`1366x768`).
+- **6 tệp theo màn hình & lớp phủ (`splash`, `lobby`, `daily`, `gameplay`, `profile`, `modals`):** Cô lập bố cục theo từng khu vực trên màn hình desktop chuẩn (`1366x768`, `0` cuộn dọc ở Trang chủ và Hồ sơ).
+
+- **`css/responsive.css` (nạp cuối cùng):** Đảm nhiệm toàn bộ tầng thích ứng đa thiết bị và in ấn: tinh chỉnh mật độ cho cửa sổ desktop không bật `F11` (`max-height: 700px`), bố cục Máy tính bảng (`<= 1099px` / `<= 920px`), bố cục Điện thoại (`<= 767px`: thanh trạng thái `2` hàng dùng CSS Grid không nhân bản HTML, hàng `6` công cụ phẳng và dãy số `1 - 9` một hàng giữ nguyên quy tắc ẩn `.completed`, thanh điều hướng sát đáy màn hình), chế độ xoay ngang nhỏ (`max-height: 500px`), tối ưu cảm ứng (`pointer: coarse` ẩn phần phím tắt) và `@media print` in khổ A4 nền trắng tinh chỉ giữ các chữ số đề gốc.
+
+- **`manifest.json` & `assets/icons/`:** Khai báo chuẩn W3C Web App Manifest (`display: "standalone"`) cùng bộ biểu tượng `icon.svg`, `icon-192.png`, `icon-512.png` (maskable safe zone) và `apple-touch-icon.png` (`180x180`). Không dùng Service Worker để bảo đảm mở trực tiếp tệp `index.html` qua `file://` hoạt động hoàn toàn độc lập.

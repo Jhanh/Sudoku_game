@@ -69,7 +69,7 @@ flowchart LR
 
 - **Bảo vệ công bằng (`Erase` & `Undo`):** `Erase` (`Backspace`) không bao giờ xóa ô đề bài hoặc ô đã điền đúng. `Undo` (`Ctrl + Z`) không hoàn lại số lỗi sai hay tiền phạt lỗi; hoàn tác một ô đúng trừ thẳng điểm đã nhận vào `rawScore`, đặt lại `correctStreak = 0` và khôi phục lại các ghi chú lân cận đã bị `autoClearNotes` xóa trên những ô trống hợp lệ. Thao tác bật / tắt *Bút chì nhanh (`A`)* cũng lưu ảnh chụp ghi chú gọn (tối đa `5` mốc) để hoàn tác an toàn mà vẫn giữ nguyên trần tốc độ `x1.50` đã kích hoạt.
 
-- **Tự động tạm dừng & lưu trạng thái an toàn:** Khi người chơi chuyển tab hoặc ẩn cửa sổ trình duyệt (`visibilitychange`), ván đấu đang diễn ra tự động tạm dừng đồng hồ và lưu tiến độ (giữ nguyên trạng thái tạm dừng khi quay lại). Khi rời hoặc tải lại trang (`beforeunload` / `pagehide`), hệ thống chỉ lưu tiến độ ván đấu mà không hủy trạng thái đang giữ trong bộ nhớ RAM (an toàn khi hủy đóng tab hoặc khôi phục `bfcache`).
+- **Tự động tạm dừng, lưu trạng thái & in bàn cờ A4:** Khi người chơi chuyển tab hoặc ẩn cửa sổ trình duyệt (`visibilitychange`), ván đấu đang diễn ra tự động tạm dừng đồng hồ và lưu tiến độ (giữ nguyên trạng thái tạm dừng khi quay lại). Khi nhấn `Ctrl + P` hoặc nút **In bàn cờ** trong màn hình Tạm dừng, hook `beforeprint` / `afterprint` tự điền tiêu đề đề bài vào `#print-meta`, tạm kết xuất duy nhất các ô đề gốc (`.cell.given`) nếu đang che bảng khi tạm dừng rồi khôi phục nguyên trạng ngay sau khi in - bảo đảm trang A4 nền trắng tinh không lẫn ghi chú, tô sáng gợi ý hay màu nền tối. Khi rời hoặc tải lại trang (`beforeunload` / `pagehide`), hệ thống chỉ lưu tiến độ ván đấu mà không hủy trạng thái đang giữ trong bộ nhớ RAM.
 
 ---
 

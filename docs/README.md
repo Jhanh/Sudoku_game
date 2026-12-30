@@ -13,10 +13,10 @@ flowchart LR
     classDef state fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
     classDef infra fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
 
-    UI["1. Trình diễn & giao diện<br/>Bàn cờ 9x9, 4 sảnh, hộp thoại,<br/>7 tệp CSS, 100 icon SVG"]
-    LOGIC["2. Logic & thuật toán lõi<br/>Game, bộ giải K01-K25,<br/>sinh đề Hybrid, Thành tựu"]
-    STATE["3. Điều phối & vòng đời<br/>Router SPA, phím tắt,<br/>khóa 3 lỗi & hộp thoại"]
-    INFRA["4. Dịch vụ nền & lưu trữ<br/>10 khóa LocalStorage, JSON,<br/>11 SFX Web Audio, I18n"]
+    UI["1. Trình diễn & giao diện<br/>Bàn cờ 9x9, 4 sảnh, hộp thoại,<br/>8 tệp CSS (Responsive & A4), 101 icon SVG"]
+    LOGIC["2. Logic & thuật toán lõi<br/>Game, TopologyConfig, K01-K25,<br/>sinh đề Hybrid, Thành tựu"]
+    STATE["3. Điều phối & vòng đời<br/>Router SPA, phím tắt, in A4,<br/>khóa 3 lỗi & hộp thoại"]
+    INFRA["4. Dịch vụ nền & lưu trữ<br/>10 khóa LocalStorage, JSON,<br/>11 SFX Web Audio, I18n, PWA Manifest"]
 
     UI -->|"Thao tác người chơi"| LOGIC
     LOGIC -->|"Callback cập nhật UI"| UI
@@ -39,9 +39,9 @@ Mỗi chủ đề được tách riêng thành một tài liệu gọn gàng v�
 
 | STT | Tài liệu | Nội dung chính | Liên kết |
 |:---:|:---|:---|:---:|
-| **01** | **Kiến trúc phân tầng & module** | Mô hình 3 tầng, quan hệ giữa 14 module JS IIFE và cấu trúc nạp 7 tệp CSS. | [01_component_architecture.md](01_component_architecture.md) |
-| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng SPA 4 sảnh, chế độ nhập liệu, Gợi ý Kiểu 2 và vòng đời 3 mạng lỗi. | [02_game_state_lifecycle.md](02_game_state_lifecycle.md) |
-| **03** | **Thuật toán Sudoku & Gợi ý Kiểu 2** | Hệ 25 kỹ thuật `K01 - K25`, chấm độ khó kép, chiến lược sinh đề Lai Hybrid và trình tự Gợi ý từng bước (cắt tỉa nhân quả). | [03_sudoku_engine_and_hints.md](03_sudoku_engine_and_hints.md) |
+| **01** | **Kiến trúc phân tầng & module** | Mô hình 3 tầng, quan hệ giữa 14 module JS IIFE, cấu trúc nạp 8 tệp CSS (Responsive & Print) và PWA Manifest. | [01_component_architecture.md](01_component_architecture.md) |
+| **02** | **Vòng đời & máy trạng thái** | Luồng điều hướng SPA 4 sảnh, chế độ nhập liệu, Gợi ý Kiểu 2, in bàn cờ A4 và vòng đời 3 mạng lỗi. | [02_game_state_lifecycle.md](02_game_state_lifecycle.md) |
+| **03** | **Thuật toán Sudoku, TopologyConfig & Gợi ý** | Hệ 25 kỹ thuật `K01 - K25`, chấm độ khó kép, sinh đề Lai Hybrid, kiến trúc tô-pô tổng quát `TopologyConfig` và Gợi ý từng bước. | [03_sudoku_engine_and_hints.md](03_sudoku_engine_and_hints.md) |
 | **04** | **Luồng thi đấu, Thành tựu & Thử thách ngày** | Trình tự điền số, nợ điểm `rawScore`, hoàn tác an toàn và luồng tổng kết chiến thắng. | [04_gameplay_and_progression_flows.md](04_gameplay_and_progression_flows.md) |
 | **05** | **Mô hình dữ liệu & hệ thống tính điểm** | Lược đồ 10 khóa `localStorage`, đường ống tính điểm chung cuộc và sao lưu JSON nguyên tử. | [05_storage_and_scoring_models.md](05_storage_and_scoring_models.md) |
 | **-** | **Cẩm nang người chơi (Word)** | Tài liệu tra cứu đầy đủ quy tắc, 5 độ khó, 9 bậc danh hiệu, 59 mốc Thành tựu và phím tắt. | [Sudoku.docx](Sudoku.docx) |
@@ -55,5 +55,7 @@ Mỗi chủ đề được tách riêng thành một tài liệu gọn gàng v�
 - **Module Pattern (IIFE):** Mỗi tệp trong `js/` đóng gói phạm vi riêng, chỉ phơi bày giao diện lập trình (API) tối giản để tránh xung đột biến toàn cục.
 
 - **Single Source of Truth:** Module `Game` (`js/game.js`) là nguồn sở hữu duy nhất của trạng thái ván đấu; các module giao diện chỉ lắng nghe callback để kết xuất lại DOM.
+
+- **Đa thiết bị & cài đặt như ứng dụng:** Giao diện thích ứng đầy đủ trên PC, Laptop, Máy tính bảng, Điện thoại và bản in giấy A4; hỗ trợ PWA Manifest (`manifest.json`) để cài đặt ra màn hình chính mà không dùng Service Worker nên mở trực tiếp `index.html` ngoại tuyến vẫn hoạt động trọn vẹn.
 
 - **Lưu trữ bản địa an toàn:** Mọi tiến trình được ghi tự động vào `localStorage` kèm bộ đệm RAM dự phòng và hỗ trợ xuất/nhập tệp `.json` có kiểm định toàn vẹn.

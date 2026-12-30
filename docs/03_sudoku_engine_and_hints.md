@@ -1,6 +1,6 @@
-# 03. Thuật toán 25 kỹ thuật, chấm độ khó kép, sinh đề Hybrid & Gợi ý Kiểu 2
+# 03. Thuật toán 25 kỹ thuật, TopologyConfig, sinh đề Hybrid & Gợi ý Kiểu 2
 
-Tài liệu này mô tả lõi thuật toán bên trong `js/sudoku-engine.js`: hệ thống `25` kỹ thuật giải thuần logic lũy tiến (`K01 - K25`), cơ chế chấm độ khó kép đa tiêu chí, chiến lược sinh đề Lai Hybrid đạt tốc độ `< 2ms` ở mức cao nhất, và cơ chế Gợi ý Kiểu 2 trình chiếu từng bước có cắt tỉa nhân quả.
+Tài liệu này mô tả lõi thuật toán bên trong `js/sudoku-engine.js`: hệ thống `25` kỹ thuật giải thuần logic lũy tiến (`K01 - K25`), cơ chế chấm độ khó kép đa tiêu chí, chiến lược sinh đề Lai Hybrid đạt tốc độ `< 2ms` ở mức cao nhất, cơ chế Gợi ý Kiểu 2 trình chiếu từng bước có cắt tỉa nhân quả và kiến trúc tô-pô tổng quát `TopologyConfig`.
 
 ---
 
@@ -89,3 +89,37 @@ sequenceDiagram
 - **Không ghi đè ghi chú cá nhân:** Các ứng viên minh họa và ứng viên bị gạch bỏ chỉ tồn tại trên lớp phủ thị giác tạm `hintOverlay`, không làm thay đổi `state.notes`.
 
 - **Không tự tắt theo đồng hồ:** Lớp phủ và banner giữ nguyên cho người chơi tự do đọc hiểu (chuyển bước bằng `◀` / `▶` hoặc `[` / `]`) và chỉ đóng khi bấm `✕`, nhấn `Esc`, điền một chữ số mới hoặc xin gợi ý tiếp theo.
+
+---
+
+## 4. Kiến trúc tô-pô tổng quát (`TopologyConfig`)
+
+Để tách rời quy luật nhóm / ô lân cận khỏi giả định cứng lưới khối `3x3`, `js/sudoku-engine.js` chuẩn hóa cấu trúc bàn cờ qua đối tượng `TopologyConfig` và kho đăng ký `TOPOLOGIES` (`CLASSIC_TOPOLOGY` là cấu hình chuẩn gồm `27` đơn vị, `20` ô lân cận mỗi ô và `regionMap` `3x3`):
+
+```mermaid
+flowchart LR
+    classDef cfg fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
+    classDef eng fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#92400E;
+    classDef ui fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0369A1;
+
+    TOPO["TopologyConfig<br/>units, peers, regionMap, cages,<br/>extraValidator, hintHooks, renderHooks"]
+    ENG["SudokuEngine<br/>getUnits, getPeers, arePeers,<br/>computeCandidates, findConflicts,<br/>isValidPlacement, getSmartHint"]
+    GAME["Game.js (variantId)<br/>Xung đột, autoClearNotes & Undo,<br/>Bút chì nhanh, hoàn thành nhóm"]
+    BOARD["UIBoard.js<br/>Biên .box-right / .box-bottom động,<br/>tô sáng ô lân cận & renderHooks"]
+
+    TOPO --> ENG
+    TOPO --> GAME
+    TOPO --> BOARD
+    ENG --> GAME
+    GAME --> BOARD
+
+    class TOPO cfg;
+    class ENG,GAME eng;
+    class BOARD ui;
+```
+
+- **Chuẩn hóa & mở rộng an toàn (`createTopology` / `registerTopology` / `getTopology`):** Tự tính sẵn bảng truy vấn `peers`, `peersArr`, `isPeer` cùng mặt nạ bit `3x27-bit` (`peerLo` / `peerMid` / `peerHi`) cho bàn cờ `<= 81` ô, giữ nguyên tốc độ đường nhanh `K01 - K25` trên Classic đồng thời cho phép bổ sung đơn vị mới (ví dụ đường chéo, vùng bất quy tắc, lồng tổng `cages`) và hàm kiểm định mở rộng `extraValidator`.
+
+- **Tích hợp xuyên suốt `Game` & `UIBoard`:** `Game` lưu trường `variantId` (mặc định `'classic'`, an toàn với bản lưu cũ) và sử dụng `TopologyConfig` cho mọi kiểm tra xung đột, tự xóa / hoàn tác ghi chú ở ô lân cận, Bút chì nhanh và kiểm tra hoàn thành đơn vị. `UIBoard` vẽ đường phân vùng `.box-right` / `.box-bottom` trực tiếp từ `topology.regionMap`, tô sáng ô lân cận qua `SudokuEngine.arePeers` và hỗ trợ `topology.renderHooks` (`onInit` / `afterRender`).
+
+- **Mở rộng Gợi ý qua `hintHooks`:** `getSmartHint()` ưu tiên gọi `topology.hintHooks` của biến thể (nếu có) trước khi chuyển về chuỗi suy luận chuẩn `K01 - K25`.
