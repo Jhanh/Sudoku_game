@@ -565,6 +565,56 @@ const Zodiac = (() => {
     return 'default';
   }
 
+  function syncThemeColor(idHint) {
+    if (typeof document === 'undefined' || !document.documentElement || typeof document.querySelector !== 'function') {
+      return null;
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta || typeof meta.setAttribute !== 'function') return null;
+
+    const root = document.documentElement;
+    const isDark = typeof root.getAttribute === 'function' && root.getAttribute('data-theme') === 'dark';
+    let color = '';
+
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const computedBg = window.getComputedStyle(root).getPropertyValue('--bg');
+      if (computedBg && computedBg.trim()) {
+        color = computedBg.trim();
+      }
+    }
+
+    if (!color) {
+      const activeId = (typeof idHint === 'string' && idHint)
+        ? idHint
+        : ((typeof root.getAttribute === 'function' && root.getAttribute('data-zodiac')) || getActiveId());
+      const sign = (typeof activeId === 'string' && Object.prototype.hasOwnProperty.call(SIGN_MAP, activeId))
+        ? SIGN_MAP[activeId]
+        : null;
+      if (sign) {
+        color = isDark ? sign.softDark : sign.softLight;
+      } else {
+        color = isDark ? '#0B1324' : '#F2F6FC';
+      }
+    }
+
+    meta.setAttribute('content', color);
+    return color;
+  }
+
+  let _themeObserverAttached = false;
+  function _ensureThemeObserver() {
+    if (_themeObserverAttached) return;
+    if (typeof document === 'undefined' || !document.documentElement || typeof MutationObserver !== 'function') return;
+    _themeObserverAttached = true;
+    const observer = new MutationObserver(() => {
+      syncThemeColor();
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    });
+  }
+
   function applyTheme(idOverride) {
     let id;
     if (idOverride !== undefined && idOverride !== null && idOverride !== '') {
@@ -584,6 +634,8 @@ const Zodiac = (() => {
         auraEl.innerHTML = renderElementAuraSVG(id);
         auraEl.classList.toggle('is-active', id !== 'default');
       }
+      _ensureThemeObserver();
+      syncThemeColor(id);
     }
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
       window.dispatchEvent(new CustomEvent('zodiacchange', { detail: { id } }));
@@ -1187,6 +1239,7 @@ const Zodiac = (() => {
     getZodiacForDate,
     getActiveId,
     applyTheme,
+    syncThemeColor,
     recordWin,
     recordLossOrAbandon,
     consumeAriesMidnightReset,
