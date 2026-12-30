@@ -628,18 +628,14 @@
   }
 }
 
-/* ===== 3x3 Box Borders (100% continuous & seamless) ===== */
-/* Vertical major separators after columns 3 and 6 */
-.cell.box-right,
-.sudoku-board > .cell:nth-child(9n+3),
-.sudoku-board > .cell:nth-child(9n+6) {
+/* ===== Region Borders (driven dynamically from TopologyConfig.regionMap) ===== */
+/* Vertical major region separators */
+.cell.box-right {
   border-right: 2.5px solid var(--board-major-border) !important;
 }
 
-/* Horizontal major separators after rows 3 and 6 */
-.cell.box-bottom,
-.sudoku-board > .cell:nth-child(n+19):nth-child(-n+27),
-.sudoku-board > .cell:nth-child(n+46):nth-child(-n+54) {
+/* Horizontal major region separators */
+.cell.box-bottom {
   border-bottom: 2.5px solid var(--board-major-border) !important;
 }
 

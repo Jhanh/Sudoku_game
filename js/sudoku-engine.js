@@ -19,50 +19,7 @@
    ========================================================= */
 const SudokuEngine = (() => {
 
-  /* ---------- precomputed topology (units & peers) ---------- */
-  const UNITS = [];
-  const PEERS = new Array(81).fill(0).map(() => new Set());
-
-  // 9 rows (units 0..8)
-  for (let r = 0; r < 9; r++) {
-    const row = [];
-    for (let c = 0; c < 9; c++) row.push(r * 9 + c);
-    UNITS.push(row);
-  }
-  // 9 columns (units 9..17)
-  for (let c = 0; c < 9; c++) {
-    const col = [];
-    for (let r = 0; r < 9; r++) col.push(r * 9 + c);
-    UNITS.push(col);
-  }
-  // 9 3x3 boxes (units 18..26)
-  for (let br = 0; br < 3; br++) {
-    for (let bc = 0; bc < 3; bc++) {
-      const box = [];
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 3; c++) {
-          box.push((br * 3 + r) * 9 + (bc * 3 + c));
-        }
-      }
-      UNITS.push(box);
-    }
-  }
-
-  // Precompute 20 peers for each cell
-  for (let i = 0; i < 81; i++) {
-    const r = Math.floor(i / 9), c = i % 9;
-    const br = Math.floor(r / 3), bc = Math.floor(c / 3);
-    for (let col = 0; col < 9; col++) if (col !== c) PEERS[i].add(r * 9 + col);
-    for (let row = 0; row < 9; row++) if (row !== r) PEERS[i].add(row * 9 + c);
-    for (let ro = 0; ro < 3; ro++) {
-      for (let co = 0; co < 3; co++) {
-        const idx = (br * 3 + ro) * 9 + (bc * 3 + co);
-        if (idx !== i) PEERS[i].add(idx);
-      }
-    }
-  }
-  const PEERS_ARR = PEERS.map(s => Array.from(s));
-
+  /* ---------- generalized constraint topology (TopologyConfig) ---------- */
   const ROW_OF = new Uint8Array(81);
   const COL_OF = new Uint8Array(81);
   const BOX_OF = new Uint8Array(81);
@@ -74,36 +31,302 @@ const SudokuEngine = (() => {
     BOX_OF[i] = ((r / 3) | 0) * 3 + ((c / 3) | 0);
   }
 
+  function _buildClassicUnits() {
+    const units = [];
+    // 9 rows (units 0..8)
+    for (let r = 0; r < 9; r++) {
+      const row = [];
+      for (let c = 0; c < 9; c++) row.push(r * 9 + c);
+      units.push(row);
+    }
+    // 9 columns (units 9..17)
+    for (let c = 0; c < 9; c++) {
+      const col = [];
+      for (let r = 0; r < 9; r++) col.push(r * 9 + c);
+      units.push(col);
+    }
+    // 9 3x3 boxes (units 18..26)
+    for (let br = 0; br < 3; br++) {
+      for (let bc = 0; bc < 3; bc++) {
+        const box = [];
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            box.push((br * 3 + r) * 9 + (bc * 3 + c));
+          }
+        }
+        units.push(box);
+      }
+    }
+    return units;
+  }
+
+  function createTopology(config) {
+    const cfg = (config && typeof config === 'object') ? config : {};
+    const id = (typeof cfg.id === 'string' && cfg.id.trim()) ? cfg.id.trim() : 'custom';
+    const size = (Number.isInteger(cfg.size) && cfg.size > 0) ? cfg.size : 9;
+    const cellCount = (Number.isInteger(cfg.cellCount) && cfg.cellCount > 0)
+      ? cfg.cellCount
+      : (size * size);
+
+    // Normalize units (unique valid cell indices per unit)
+    const rawUnits = Array.isArray(cfg.units)
+      ? cfg.units
+      : ((size === 9 && cellCount === 81) ? _buildClassicUnits() : []);
+    const units = [];
+    for (let u = 0; u < rawUnits.length; u++) {
+      const rawUnit = rawUnits[u];
+      if (!Array.isArray(rawUnit)) continue;
+      const seen = new Set();
+      const cleanUnit = [];
+      for (let k = 0; k < rawUnit.length; k++) {
+        const ci = rawUnit[k];
+        if (Number.isInteger(ci) && ci >= 0 && ci < cellCount && !seen.has(ci)) {
+          seen.add(ci);
+          cleanUnit.push(ci);
+        }
+      }
+      if (cleanUnit.length > 0) units.push(cleanUnit);
+    }
+
+    // Derive peers (Sets), peersArr (sorted Arrays), and isPeer lookup table
+    const peers = new Array(cellCount);
+    for (let i = 0; i < cellCount; i++) peers[i] = new Set();
+    for (let u = 0; u < units.length; u++) {
+      const unit = units[u];
+      const len = unit.length;
+      for (let a = 0; a < len; a++) {
+        const ca = unit[a];
+        const setA = peers[ca];
+        for (let b = a + 1; b < len; b++) {
+          const cb = unit[b];
+          setA.add(cb);
+          peers[cb].add(ca);
+        }
+      }
+    }
+
+    const peersArr = new Array(cellCount);
+    const isPeer = new Uint8Array(cellCount * cellCount);
+    for (let i = 0; i < cellCount; i++) {
+      const arr = Array.from(peers[i]).sort((a, b) => a - b);
+      peersArr[i] = arr;
+      const base = i * cellCount;
+      for (let k = 0; k < arr.length; k++) {
+        isPeer[base + arr[k]] = 1;
+      }
+    }
+
+    // 3x27-bit peer bitsets when cellCount <= 81, null for larger grids (e.g. Samurai)
+    let peerLo = null;
+    let peerMid = null;
+    let peerHi = null;
+    if (cellCount <= 81) {
+      peerLo = new Int32Array(cellCount);
+      peerMid = new Int32Array(cellCount);
+      peerHi = new Int32Array(cellCount);
+      for (let i = 0; i < cellCount; i++) {
+        const arr = peersArr[i];
+        let lo = 0, mid = 0, hi = 0;
+        for (let k = 0; k < arr.length; k++) {
+          const p = arr[k];
+          if (p < 27) lo |= (1 << p);
+          else if (p < 54) mid |= (1 << (p - 27));
+          else hi |= (1 << (p - 54));
+        }
+        peerLo[i] = lo;
+        peerMid[i] = mid;
+        peerHi[i] = hi;
+      }
+    }
+
+    // Region map (defaulting to standard 3x3 boxes on 9x9)
+    const regionMap = new Uint8Array(cellCount);
+    if (cfg.regionMap && typeof cfg.regionMap.length === 'number' && cfg.regionMap.length === cellCount) {
+      for (let i = 0; i < cellCount; i++) {
+        regionMap[i] = cfg.regionMap[i] & 0xFF;
+      }
+    } else if (size === 9 && cellCount === 81) {
+      regionMap.set(BOX_OF);
+    }
+
+    const cages = Array.isArray(cfg.cages) ? cfg.cages : null;
+    const extraValidator = (typeof cfg.extraValidator === 'function') ? cfg.extraValidator : null;
+    const hintHooks = Array.isArray(cfg.hintHooks)
+      ? cfg.hintHooks.filter(fn => typeof fn === 'function')
+      : null;
+    const renderHooks = (cfg.renderHooks && (typeof cfg.renderHooks === 'object' || typeof cfg.renderHooks === 'function'))
+      ? cfg.renderHooks
+      : null;
+
+    return {
+      id,
+      size,
+      cellCount,
+      units,
+      peers,
+      peersArr,
+      isPeer,
+      peerLo,
+      peerMid,
+      peerHi,
+      regionMap,
+      cages,
+      extraValidator,
+      hintHooks,
+      renderHooks
+    };
+  }
+
+  const CLASSIC_TOPOLOGY = createTopology({
+    id: 'classic',
+    size: 9,
+    cellCount: 81,
+    units: _buildClassicUnits(),
+    regionMap: BOX_OF,
+    cages: null,
+    extraValidator: null,
+    hintHooks: null,
+    renderHooks: null
+  });
+
+  const TOPOLOGIES = Object.create(null);
+  TOPOLOGIES.classic = CLASSIC_TOPOLOGY;
+
+  function registerTopology(topology) {
+    if (!topology || typeof topology !== 'object') return null;
+    const id = (typeof topology.id === 'string') ? topology.id.trim() : '';
+    if (!id || id === '__proto__' || id === 'constructor' || id === 'prototype') return null;
+    const normalized = (
+      Array.isArray(topology.units) &&
+      Array.isArray(topology.peers) &&
+      Array.isArray(topology.peersArr) &&
+      topology.isPeer && typeof topology.isPeer.length === 'number' &&
+      topology.regionMap && typeof topology.regionMap.length === 'number'
+    )
+      ? topology
+      : createTopology(topology);
+    TOPOLOGIES[normalized.id] = normalized;
+    return normalized;
+  }
+
+  function getTopology(variantId = 'classic') {
+    if (variantId && typeof variantId === 'object' && Array.isArray(variantId.units) && Array.isArray(variantId.peersArr)) {
+      return variantId;
+    }
+    if (typeof variantId === 'string' && Object.prototype.hasOwnProperty.call(TOPOLOGIES, variantId)) {
+      return TOPOLOGIES[variantId];
+    }
+    return CLASSIC_TOPOLOGY;
+  }
+
+  function _resolveTopology(topology) {
+    if (!topology || topology === CLASSIC_TOPOLOGY) return CLASSIC_TOPOLOGY;
+    if (typeof topology === 'string') return getTopology(topology);
+    if (typeof topology === 'object' && Array.isArray(topology.peersArr) && Array.isArray(topology.units)) {
+      return topology;
+    }
+    return CLASSIC_TOPOLOGY;
+  }
+
+  /* ---------- precomputed classic fast-path aliases ---------- */
+  const UNITS = CLASSIC_TOPOLOGY.units;
+  const PEERS = CLASSIC_TOPOLOGY.peers;
+  const PEERS_ARR = CLASSIC_TOPOLOGY.peersArr;
+
   const ALL_CANDS = 0x3FE; // bits 1..9
   const POPCOUNT = new Uint8Array(1024);
   for (let m = 1; m < 1024; m++) {
     POPCOUNT[m] = POPCOUNT[m >> 1] + (m & 1);
   }
 
-  // Precompute peer bitsets (Uint8Array lookup + 3x27-bit masks for fast intersection checks)
   const MASK27 = (1 << 27) - 1;
-  const IS_PEER = new Uint8Array(81 * 81);
-  const PEER_LO = new Int32Array(81);
-  const PEER_MID = new Int32Array(81);
-  const PEER_HI = new Int32Array(81);
-  for (let i = 0; i < 81; i++) {
-    const base = i * 81;
-    const peers = PEERS_ARR[i];
-    let lo = 0, mid = 0, hi = 0;
-    for (let k = 0; k < peers.length; k++) {
-      const p = peers[k];
-      IS_PEER[base + p] = 1;
-      if (p < 27) lo |= (1 << p);
-      else if (p < 54) mid |= (1 << (p - 27));
-      else hi |= (1 << (p - 54));
-    }
-    PEER_LO[i] = lo;
-    PEER_MID[i] = mid;
-    PEER_HI[i] = hi;
+  const IS_PEER = CLASSIC_TOPOLOGY.isPeer;
+  const PEER_LO = CLASSIC_TOPOLOGY.peerLo;
+  const PEER_MID = CLASSIC_TOPOLOGY.peerMid;
+  const PEER_HI = CLASSIC_TOPOLOGY.peerHi;
+
+  function getUnits(topology = CLASSIC_TOPOLOGY) {
+    return _resolveTopology(topology).units;
   }
 
-  function arePeers(a, b) {
-    return IS_PEER[a * 81 + b] === 1;
+  function getPeers(idx, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= topo.cellCount) return [];
+    return topo.peersArr[idx];
+  }
+
+  function arePeers(a, b, topology = CLASSIC_TOPOLOGY) {
+    if (topology === undefined || topology === CLASSIC_TOPOLOGY) {
+      if (a < 0 || a >= 81 || b < 0 || b >= 81) return false;
+      return IS_PEER[a * 81 + b] === 1;
+    }
+    const topo = _resolveTopology(topology);
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || a >= topo.cellCount || b < 0 || b >= topo.cellCount) {
+      return false;
+    }
+    return topo.isPeer[a * topo.cellCount + b] === 1;
+  }
+
+  function computeCandidates(board, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    const cellCount = topo.cellCount;
+    const size = topo.size || 9;
+    const allMask = (1 << (size + 1)) - 2; // bits 1..size (0x3FE for 9x9)
+    const masks = new Int32Array(cellCount);
+    if (!board || typeof board.length !== 'number') return masks;
+
+    const hasExtra = typeof topo.extraValidator === 'function';
+    for (let i = 0; i < cellCount; i++) {
+      if (board[i] !== 0) {
+        masks[i] = 0;
+        continue;
+      }
+      let used = 0;
+      const peers = topo.peersArr[i];
+      for (let k = 0; k < peers.length; k++) {
+        const pv = board[peers[k]];
+        if (pv >= 1 && pv <= size) {
+          used |= (1 << pv);
+        }
+      }
+      let avail = allMask & ~used;
+      if (hasExtra && avail !== 0) {
+        const r = (i / size) | 0;
+        const c = i % size;
+        for (let d = 1; d <= size; d++) {
+          const bit = 1 << d;
+          if ((avail & bit) && !topo.extraValidator(board, r, c, d, topo)) {
+            avail &= ~bit;
+          }
+        }
+      }
+      masks[i] = avail;
+    }
+    return masks;
+  }
+
+  function findConflicts(board, row, col, val, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    const size = topo.size || 9;
+    if (!board || typeof board.length !== 'number') return [];
+    if (!Number.isInteger(row) || !Number.isInteger(col) || !Number.isInteger(val)) return [];
+    if (row < 0 || col < 0 || val < 1 || val > size) return [];
+    const cellIdx = row * size + col;
+    if (cellIdx < 0 || cellIdx >= topo.cellCount) return [];
+
+    const conflicts = [];
+    const peers = topo.peersArr[cellIdx];
+    for (let k = 0; k < peers.length; k++) {
+      const pi = peers[k];
+      if (board[pi] === val) {
+        conflicts.push({
+          row: (pi / size) | 0,
+          col: pi % size,
+          index: pi
+        });
+      }
+    }
+    return conflicts;
   }
 
   const GIVENS_RANGES = {
@@ -254,18 +477,22 @@ const SudokuEngine = (() => {
   }
 
   /* ---------- validation & fast MRV bitmask solver ---------- */
-  function isValidPlacement(board, row, col, num) {
-    for (let c = 0; c < 9; c++) {
-      if (board[row * 9 + c] === num) return false;
+  function isValidPlacement(board, row, col, val, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    const size = topo.size || 9;
+    if (!board || typeof board.length !== 'number') return false;
+    if (!Number.isInteger(row) || !Number.isInteger(col) || !Number.isInteger(val)) return false;
+    if (row < 0 || col < 0 || val < 1 || val > size) return false;
+    const cellIdx = row * size + col;
+    if (cellIdx < 0 || cellIdx >= topo.cellCount) return false;
+    if (board[cellIdx] === val) return false;
+
+    const peers = topo.peersArr[cellIdx];
+    for (let k = 0; k < peers.length; k++) {
+      if (board[peers[k]] === val) return false;
     }
-    for (let r = 0; r < 9; r++) {
-      if (board[r * 9 + col] === num) return false;
-    }
-    const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
-    for (let r = br; r < br + 3; r++) {
-      for (let c = bc; c < bc + 3; c++) {
-        if (board[r * 9 + c] === num) return false;
-      }
+    if (typeof topo.extraValidator === 'function') {
+      if (!topo.extraValidator(board, row, col, val, topo)) return false;
     }
     return true;
   }
@@ -4019,17 +4246,20 @@ const SudokuEngine = (() => {
   }
 
   /* ---------- get all valid candidates for empty cells ---------- */
-  function getAllValidCandidates(current) {
-    const result = new Array(81).fill(null).map(() => []);
-    const { rows, cols, boxes } = _buildBitmasks(current);
+  function getAllValidCandidates(current, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    const size = topo.size || 9;
+    const masks = computeCandidates(current, topo);
+    const result = new Array(topo.cellCount);
 
-    for (let i = 0; i < 81; i++) {
-      if (current[i] === 0) {
-        const r = ROW_OF[i], c = COL_OF[i], b = BOX_OF[i];
-        const used = rows[r] | cols[c] | boxes[b];
+    for (let i = 0; i < topo.cellCount; i++) {
+      const m = masks[i];
+      if (m === 0) {
+        result[i] = [];
+      } else {
         const cands = [];
-        for (let d = 1; d <= 9; d++) {
-          if (!(used & (1 << d))) cands.push(d);
+        for (let d = 1; d <= size; d++) {
+          if (m & (1 << d)) cands.push(d);
         }
         result[i] = cands;
       }
@@ -4191,18 +4421,20 @@ const SudokuEngine = (() => {
   }
 
   /* ---------- Smart Hint Type 2 (A.5.2, C2, R2, Causal Pruning) ---------- */
-  function getSmartHint(current, solution) {
+  function getSmartHint(current, solution, topology = CLASSIC_TOPOLOGY) {
+    const topo = _resolveTopology(topology);
+    const cellCount = topo.cellCount;
     if (
-      !Array.isArray(current) || current.length !== 81 ||
-      !Array.isArray(solution) || solution.length !== 81
+      !Array.isArray(current) || current.length !== cellCount ||
+      !Array.isArray(solution) || solution.length !== cellCount
     ) {
       return null;
     }
 
     // C2: ignore wrong (red) cells so logical deductions stay valid
-    const cleanBoard = new Array(81);
+    const cleanBoard = new Array(cellCount);
     let hasEmpty = false;
-    for (let i = 0; i < 81; i++) {
+    for (let i = 0; i < cellCount; i++) {
       const v = current[i];
       if (v !== 0 && v === solution[i]) {
         cleanBoard[i] = v;
@@ -4213,54 +4445,85 @@ const SudokuEngine = (() => {
     }
     if (!hasEmpty) return null;
 
-    const candidates = _initCandidates(cleanBoard);
+    const candidates = (topo === CLASSIC_TOPOLOGY && !topo.extraValidator)
+      ? _initCandidates(cleanBoard)
+      : Uint16Array.from(computeCandidates(cleanBoard, topo));
+
+    // Invoke topology-specific hintHooks before falling back to K01-K25
+    if (Array.isArray(topo.hintHooks) && topo.hintHooks.length > 0) {
+      for (let hi = 0; hi < topo.hintHooks.length; hi++) {
+        const hook = topo.hintHooks[hi];
+        if (typeof hook !== 'function') continue;
+        const hookResult = hook({
+          board: cleanBoard,
+          current,
+          solution,
+          candidates,
+          topology: topo
+        });
+        if (
+          hookResult &&
+          typeof hookResult === 'object' &&
+          Number.isInteger(hookResult.index) &&
+          hookResult.index >= 0 &&
+          hookResult.index < cellCount &&
+          hookResult.value === solution[hookResult.index]
+        ) {
+          return hookResult;
+        }
+      }
+    }
+
     const rawLayers = [];
     const MAX_ELIM_STEPS = 18;
     const hintOpts = { collectAll: false, maxChainLen: 8 };
     let placementStep = null;
     let isDirectFallback = false;
 
-    for (let iter = 0; iter <= MAX_ELIM_STEPS; iter++) {
-      const step = _findNextStep(cleanBoard, candidates, 0, hintOpts);
-      if (!step) break;
+    if (cellCount === 81) {
+      for (let iter = 0; iter <= MAX_ELIM_STEPS; iter++) {
+        const step = _findNextStep(cleanBoard, candidates, 0, hintOpts);
+        if (!step) break;
 
-      if (step.kind === 'placement') {
-        if (step.value === solution[step.index]) {
-          placementStep = step;
-          rawLayers.push(step);
+        if (step.kind === 'placement') {
+          if (step.value === solution[step.index]) {
+            placementStep = step;
+            rawLayers.push(step);
+            break;
+          }
+          // Defensive guard: never emit a mismatched placement
           break;
         }
-        // Defensive guard: never emit a mismatched placement
-        break;
-      }
 
-      if (iter === MAX_ELIM_STEPS) break;
+        if (iter === MAX_ELIM_STEPS) break;
 
-      // Apply eliminations only when valid against solution
-      let changed = false;
-      const validElims = [];
-      for (let k = 0; k < step.eliminatedCandidates.length; k++) {
-        const el = step.eliminatedCandidates[k];
-        if (el.digit === solution[el.index]) continue; // extra defensive guard
-        const bit = 1 << el.digit;
-        if (candidates[el.index] & bit) {
-          candidates[el.index] &= ~bit;
-          changed = true;
-          validElims.push(el);
+        // Apply eliminations only when valid against solution
+        let changed = false;
+        const validElims = [];
+        for (let k = 0; k < step.eliminatedCandidates.length; k++) {
+          const el = step.eliminatedCandidates[k];
+          if (el.digit === solution[el.index]) continue; // extra defensive guard
+          const bit = 1 << el.digit;
+          if (candidates[el.index] & bit) {
+            candidates[el.index] &= ~bit;
+            changed = true;
+            validElims.push(el);
+          }
         }
-      }
-      if (!changed) break;
+        if (!changed) break;
 
-      step.eliminatedCandidates = validElims;
-      rawLayers.push(step);
+        step.eliminatedCandidates = validElims;
+        rawLayers.push(step);
+      }
     }
 
     // Fallback: Direct Placement on fewest-candidate empty cell
     if (!placementStep) {
       isDirectFallback = true;
+      const size = topo.size || 9;
       let bestIdx = -1;
-      let minCands = 10;
-      for (let i = 0; i < 81; i++) {
+      let minCands = size + 1;
+      for (let i = 0; i < cellCount; i++) {
         if (cleanBoard[i] === 0) {
           const cnt = popcount(candidates[i]);
           if (cnt > 0 && cnt < minCands) {
@@ -4270,13 +4533,15 @@ const SudokuEngine = (() => {
         }
       }
       if (bestIdx === -1) {
-        for (let i = 0; i < 81; i++) {
+        for (let i = 0; i < cellCount; i++) {
           if (cleanBoard[i] === 0) { bestIdx = i; break; }
         }
       }
       if (bestIdx === -1) return null;
 
       const val = solution[bestIdx];
+      const bRow = (bestIdx / size) | 0;
+      const bCol = bestIdx % size;
       placementStep = {
         kind: 'placement',
         code: 'K02',
@@ -4286,8 +4551,8 @@ const SudokuEngine = (() => {
         techniqueVi: 'Điền trực tiếp',
         techniqueEn: 'Direct Placement',
         index: bestIdx,
-        row: ROW_OF[bestIdx],
-        col: COL_OF[bestIdx],
+        row: bRow,
+        col: bCol,
         value: val,
         patternCells: [bestIdx],
         pivotCells: [],
@@ -4295,8 +4560,8 @@ const SudokuEngine = (() => {
         digits: [val],
         eliminatedCandidates: [],
         displayCandidates: _snapshotDisplayCandidates(candidates, [bestIdx]),
-        reasonVi: `Điền số ${val} vào ô ${cellLabelVi(bestIdx)} để tiếp tục ván đấu`,
-        reasonEn: `Place ${val} at ${cellLabelEn(bestIdx)} to continue`
+        reasonVi: `Điền số ${val} vào ô (H${bRow + 1}, C${bCol + 1}) để tiếp tục ván đấu`,
+        reasonEn: `Place ${val} at R${bRow + 1}C${bCol + 1} to continue`
       };
       rawLayers.push(placementStep);
     }
@@ -4378,6 +4643,15 @@ const SudokuEngine = (() => {
 
   /* ---------- public API ---------- */
   return {
+    CLASSIC_TOPOLOGY,
+    createTopology,
+    registerTopology,
+    getTopology,
+    getUnits,
+    getPeers,
+    arePeers,
+    computeCandidates,
+    findConflicts,
     generate,
     generateFromSeed,
     getDailyDifficulty,

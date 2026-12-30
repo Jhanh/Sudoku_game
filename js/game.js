@@ -146,6 +146,60 @@ const Game = (() => {
   /* ---- helpers ---- */
   function idx(r, c) { return r * 9 + c; }
 
+  function _getTopology() {
+    const variantId = (state && typeof state.variantId === 'string' && state.variantId.trim())
+      ? state.variantId.trim()
+      : 'classic';
+    if (typeof SudokuEngine !== 'undefined' && typeof SudokuEngine.getTopology === 'function') {
+      return SudokuEngine.getTopology(variantId);
+    }
+    return null;
+  }
+
+  function _computeValidCandidatesList(cleanBoard) {
+    const topology = _getTopology();
+    if (typeof SudokuEngine !== 'undefined') {
+      if (typeof SudokuEngine.computeCandidates === 'function') {
+        const masks = SudokuEngine.computeCandidates(cleanBoard, topology);
+        const size = (topology && topology.size) || 9;
+        const out = new Array(masks.length);
+        for (let i = 0; i < masks.length; i++) {
+          const m = masks[i];
+          const cands = [];
+          for (let d = 1; d <= size; d++) {
+            if (m & (1 << d)) cands.push(d);
+          }
+          out[i] = cands;
+        }
+        return out;
+      }
+      if (typeof SudokuEngine.getAllValidCandidates === 'function') {
+        return SudokuEngine.getAllValidCandidates(cleanBoard, topology);
+      }
+    }
+    return new Array(81).fill(null).map(() => []);
+  }
+
+  function _getCompletedUnitsForCell(cellIdx) {
+    const topology = _getTopology();
+    if (!state || !topology || !Array.isArray(topology.units)) return [];
+    const completed = [];
+    for (let u = 0; u < topology.units.length; u++) {
+      const unit = topology.units[u];
+      if (!unit.includes(cellIdx)) continue;
+      let unitComplete = true;
+      for (let k = 0; k < unit.length; k++) {
+        const ci = unit[k];
+        if (state.current[ci] === 0 || state.current[ci] !== state.solution[ci]) {
+          unitComplete = false;
+          break;
+        }
+      }
+      if (unitComplete) completed.push(u);
+    }
+    return completed;
+  }
+
   function formatTime(s) {
     const m = Math.floor(s / 60);
     const sec = s % 60;
@@ -242,6 +296,7 @@ const Game = (() => {
     if (!state) return null;
     return {
       matchId: state.matchId || null,
+      variantId: (typeof state.variantId === 'string' && state.variantId.trim()) ? state.variantId.trim() : 'classic',
       puzzle: state.puzzle,
       solution: state.solution,
       current: state.current,
@@ -294,6 +349,11 @@ const Game = (() => {
   }
 
   function _hasCleanBoardConflict(cleanBoard, r, c, digit) {
+    const topology = _getTopology();
+    if (topology && typeof SudokuEngine !== 'undefined' && typeof SudokuEngine.findConflicts === 'function') {
+      if (cleanBoard[idx(r, c)] === digit) return true;
+      return SudokuEngine.findConflicts(cleanBoard, r, c, digit, topology).length > 0;
+    }
     for (let col = 0; col < 9; col++) {
       if (cleanBoard[idx(r, col)] === digit) return true;
     }
@@ -395,8 +455,9 @@ const Game = (() => {
     const selfIdx = idx(row, col);
     const clearedSet = new Set();
 
-    const clearAt = (r, c) => {
-      const ci = idx(r, c);
+    const clearAtIdx = (ci) => {
+      const r = Math.floor(ci / 9);
+      const c = ci % 9;
       const k = `${r},${c}`;
       const list = state.notes[k];
       if (!Array.isArray(list) || list.length === 0) return;
@@ -406,15 +467,21 @@ const Game = (() => {
       }
     };
 
-    // Row
-    for (let c = 0; c < 9; c++) clearAt(row, c);
-    // Column
-    for (let r = 0; r < 9; r++) clearAt(r, col);
-    // Box
-    const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
-    for (let r = br; r < br + 3; r++) {
-      for (let c = bc; c < bc + 3; c++) {
-        clearAt(r, c);
+    clearAtIdx(selfIdx);
+    const topology = _getTopology();
+    if (topology && Array.isArray(topology.peersArr) && Array.isArray(topology.peersArr[selfIdx])) {
+      const peers = topology.peersArr[selfIdx];
+      for (let k = 0; k < peers.length; k++) {
+        clearAtIdx(peers[k]);
+      }
+    } else {
+      for (let c = 0; c < 9; c++) clearAtIdx(idx(row, c));
+      for (let r = 0; r < 9; r++) clearAtIdx(idx(r, col));
+      const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
+      for (let r = br; r < br + 3; r++) {
+        for (let c = bc; c < bc + 3; c++) {
+          clearAtIdx(idx(r, c));
+        }
       }
     }
 
@@ -455,6 +522,7 @@ const Game = (() => {
     const givenArr = puzzle.map(v => v !== 0);
     state = {
       matchId: _createMatchId(),
+      variantId: 'classic',
       puzzle: [...puzzle],
       solution: [...solution],
       current: [...puzzle],
@@ -520,8 +588,12 @@ const Game = (() => {
     const defaultFastFill = !!settings.fastFillDefault;
     const givenArr = puzzle.map(v => v !== 0);
     const resolvedDailyDate = options.dateStr || options.dailyDate || null;
+    const resolvedVariantId = (typeof options.variantId === 'string' && options.variantId.trim())
+      ? options.variantId.trim()
+      : 'classic';
     state = {
       matchId: _createMatchId(),
+      variantId: resolvedVariantId,
       puzzle: [...puzzle],
       solution: [...solution],
       current: [...puzzle],
@@ -594,6 +666,7 @@ const Game = (() => {
     const givenArr = puzzle.map(v => v !== 0);
     state = {
       matchId: _createMatchId(),
+      variantId: 'classic',
       puzzle: [...puzzle],
       solution: [...solution],
       current: [...puzzle],
@@ -679,9 +752,13 @@ const Game = (() => {
     const defaultFreeHints = FREE_HINTS_COUNT[saved.difficulty] || 3;
     const rawScore = Number.isFinite(saved.rawScore) ? saved.rawScore : Math.max(0, saved.score ?? 0);
     const { autoNotesPenalty: _legacyAutoNotesPenalty, ...cleanSaved } = saved;
+    const resolvedVariantId = (typeof saved.variantId === 'string' && saved.variantId.trim())
+      ? saved.variantId.trim()
+      : 'classic';
     state = {
       ...cleanSaved,
       matchId: saved.matchId || _createMatchId(),
+      variantId: resolvedVariantId,
       puzzle: puzzleArr,
       solution: [...saved.solution],
       current: [...saved.current],
@@ -853,34 +930,40 @@ const Game = (() => {
       return;
     }
 
-    // Adding note: verify collision against existing placed numbers in row, col, and 3x3 block using Set
+    // Adding note: verify collision against placed peers via TopologyConfig
     const highlightMistakes = (typeof Storage === 'undefined' || !Storage.getSettings)
       ? true
       : (Storage.getSettings().highlightMistakes !== false);
-    const isBlockingPeer = (ci) => {
-      if (state.current[ci] !== num) return false;
-      if (highlightMistakes && !state.given[ci] && state.current[ci] !== state.solution[ci]) {
-        return false;
-      }
-      return true;
-    };
+    const topology = _getTopology();
     const conflictSet = new Set();
-    // Check row
-    for (let c = 0; c < 9; c++) {
-      const ci = idx(row, c);
-      if (isBlockingPeer(ci)) conflictSet.add(ci);
-    }
-    // Check col
-    for (let r = 0; r < 9; r++) {
-      const ci = idx(r, col);
-      if (isBlockingPeer(ci)) conflictSet.add(ci);
-    }
-    // Check 3x3 box
-    const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
-    for (let r = br; r < br + 3; r++) {
-      for (let c = bc; c < bc + 3; c++) {
-        const ci = idx(r, c);
+    if (topology && typeof SudokuEngine !== 'undefined' && typeof SudokuEngine.findConflicts === 'function') {
+      const checkBoard = highlightMistakes ? _buildCleanBoard() : state.current;
+      const conflicts = SudokuEngine.findConflicts(checkBoard, row, col, num, topology);
+      for (let k = 0; k < conflicts.length; k++) {
+        conflictSet.add(conflicts[k].index);
+      }
+    } else {
+      const isBlockingPeer = (ci) => {
+        if (state.current[ci] !== num) return false;
+        if (highlightMistakes && !state.given[ci] && state.current[ci] !== state.solution[ci]) {
+          return false;
+        }
+        return true;
+      };
+      for (let c = 0; c < 9; c++) {
+        const ci = idx(row, c);
         if (isBlockingPeer(ci)) conflictSet.add(ci);
+      }
+      for (let r = 0; r < 9; r++) {
+        const ci = idx(r, col);
+        if (isBlockingPeer(ci)) conflictSet.add(ci);
+      }
+      const br = Math.floor(row / 3) * 3, bc = Math.floor(col / 3) * 3;
+      for (let r = br; r < br + 3; r++) {
+        for (let c = bc; c < bc + 3; c++) {
+          const ci = idx(r, c);
+          if (isBlockingPeer(ci)) conflictSet.add(ci);
+        }
       }
     }
 
@@ -992,11 +1075,14 @@ const Game = (() => {
     state.rawScore = (Number.isFinite(state.rawScore) ? state.rawScore : (state.score || 0)) + pointsEarned;
     _syncDisplayScore();
 
-    // Automatically remove number from related notes in row, column, and box when enabled
+    // Automatically remove number from related notes across topology peers when enabled
     let clearedPeerCells = [];
     if (typeof Storage === 'undefined' || !Storage.getSettings || Storage.getSettings().autoClearNotes !== false) {
       clearedPeerCells = removeRelatedNotes(row, col, num);
     }
+
+    const completedUnits = _getCompletedUnitsForCell(i);
+    state.lastCompletedUnits = completedUnits.length > 0 ? completedUnits : null;
 
     const undoEntry = {
       type: 'value',
@@ -1119,10 +1205,9 @@ const Game = (() => {
           state.autoNotesMode === true &&
           state.current[i] === 0 &&
           (!Array.isArray(state.notes[key]) || state.notes[key].length === 0) &&
-          typeof SudokuEngine !== 'undefined' &&
-          SudokuEngine.getAllValidCandidates
+          typeof SudokuEngine !== 'undefined'
         ) {
-          state.notes[key] = SudokuEngine.getAllValidCandidates(_buildCleanBoard())[i];
+          state.notes[key] = _computeValidCandidatesList(_buildCleanBoard())[i];
         }
       } else if (action.type === 'note') {
         state.notes[key] = safeOldNotes;
@@ -1167,10 +1252,9 @@ const Game = (() => {
         state.autoNotesMode === true &&
         state.current[i] === 0 &&
         state.notes[key].length === 0 &&
-        typeof SudokuEngine !== 'undefined' &&
-        SudokuEngine.getAllValidCandidates
+        typeof SudokuEngine !== 'undefined'
       ) {
-        state.notes[key] = SudokuEngine.getAllValidCandidates(_buildCleanBoard())[i];
+        state.notes[key] = _computeValidCandidatesList(_buildCleanBoard())[i];
       }
       pushUndo({ type: 'erase', row, col, oldValue, oldNotes, wasCorrect: false, deductedScore: 0, deductedBase: 0 });
       save();
@@ -1241,7 +1325,7 @@ const Game = (() => {
 
     // Use Smart Hint algorithm to find logical deduction on empty editable cells
     const smartHint = (typeof SudokuEngine !== 'undefined' && SudokuEngine.getSmartHint)
-      ? SudokuEngine.getSmartHint(state.current, state.solution)
+      ? SudokuEngine.getSmartHint(state.current, state.solution, _getTopology())
       : null;
 
     if (
@@ -1449,7 +1533,7 @@ const Game = (() => {
   /* ---- auto notes (fast notes) ---- */
   function fillAllCandidates() {
     if (!state || state.isFinished || state.isPaused || _isMistakeLocked() || typeof SudokuEngine === 'undefined') return;
-    const validCands = SudokuEngine.getAllValidCandidates(_buildCleanBoard());
+    const validCands = _computeValidCandidatesList(_buildCleanBoard());
     for (let i = 0; i < 81; i++) {
       if (state.current[i] === 0) {
         const r = Math.floor(i / 9), c = i % 9;

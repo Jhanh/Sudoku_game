@@ -15,6 +15,32 @@ const UIBoard = (() => {
     }
   }
 
+  function _getTopology(state) {
+    if (typeof SudokuEngine !== 'undefined' && typeof SudokuEngine.getTopology === 'function') {
+      return SudokuEngine.getTopology(state && state.variantId ? state.variantId : 'classic');
+    }
+    return null;
+  }
+
+  function _applyRegionBorders(cell, r, c, topology) {
+    const size = (topology && topology.size) || 9;
+    const regionMap = topology && topology.regionMap;
+    if (regionMap && typeof regionMap.length === 'number' && regionMap.length >= size * size) {
+      const idx = r * size + c;
+      const reg = regionMap[idx];
+      if (c < size - 1 && regionMap[idx + 1] !== reg) {
+        cell.classList.add('box-right');
+      }
+      if (r < size - 1 && regionMap[idx + size] !== reg) {
+        cell.classList.add('box-bottom');
+      }
+      return;
+    }
+    // Safe fallback when SudokuEngine is unavailable
+    if (c === 2 || c === 5) cell.classList.add('box-right');
+    if (r === 2 || r === 5) cell.classList.add('box-bottom');
+  }
+
   function init() {
     _clearIntroTimer();
     const board = boardEl();
@@ -23,6 +49,9 @@ const UIBoard = (() => {
     cells = [];
     lastConflictId = 0;
 
+    const initState = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+    const topology = _getTopology(initState);
+
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const cell = document.createElement('div');
@@ -30,9 +59,8 @@ const UIBoard = (() => {
         cell.dataset.row = r;
         cell.dataset.col = c;
 
-        // 3x3 box border classes
-        if (c === 2 || c === 5) cell.classList.add('box-right');
-        if (r === 2 || r === 5) cell.classList.add('box-bottom');
+        // Dynamic region border classes from TopologyConfig.regionMap
+        _applyRegionBorders(cell, r, c, topology);
 
         // Value
         const valSpan = document.createElement('span');
@@ -60,6 +88,10 @@ const UIBoard = (() => {
         board.appendChild(cell);
         cells.push({ el: cell, valSpan, notesDiv, noteSpansArr });
       }
+    }
+
+    if (topology && topology.renderHooks && typeof topology.renderHooks === 'object' && typeof topology.renderHooks.onInit === 'function') {
+      topology.renderHooks.onInit({ boardEl: board, cells, topology });
     }
   }
 
@@ -218,26 +250,22 @@ const UIBoard = (() => {
     const { current, solution, given, notes, selectedCell, hintedCell } = state;
     const isPaused = !!(state.isPaused && !state.isFinished);
     const activeOverlay = (!isPaused && state.hintOverlay) ? _buildHintOverlayMaps(state.hintOverlay) : null;
+    const topology = _getTopology(state);
 
     // Cache settings once per render call instead of inside the 81-cell loop
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
 
     // Determine selected cell info
-    let selRow = -1, selCol = -1, selNum = 0;
+    let selRow = -1, selCol = -1, selIdx = -1, selNum = 0;
     if (selectedCell) {
       selRow = selectedCell.row;
       selCol = selectedCell.col;
-      const si = selRow * 9 + selCol;
-      selNum = current[si];
+      selIdx = selRow * 9 + selCol;
+      selNum = current[selIdx];
     }
 
-    // Only compute selBoxR and selBoxC when a cell is actually selected
-    let selBoxR = -1, selBoxC = -1;
-    if (selRow >= 0) {
-      selBoxR = Math.floor(selRow / 3) * 3;
-      selBoxC = Math.floor(selCol / 3) * 3;
-    }
-
+    const useEnginePeers = Boolean(topology && typeof SudokuEngine !== 'undefined' && typeof SudokuEngine.arePeers === 'function');
+    const selectedPeerSet = (!useEnginePeers && topology && topology.peers && selIdx >= 0) ? topology.peers[selIdx] : null;
     const targetNum = (state.fastFillMode && state.fastFillDigit) ? state.fastFillDigit : selNum;
 
     for (let r = 0; r < 9; r++) {
@@ -250,29 +278,35 @@ const UIBoard = (() => {
         const key = `${r},${c}`;
         const cellNotes = notes[key] || [];
 
-        // Reset classes
+        // Reset classes and apply dynamic region borders from TopologyConfig.regionMap
         cell.className = 'cell';
-        if (c === 2 || c === 5) cell.classList.add('box-right');
-        if (r === 2 || r === 5) cell.classList.add('box-bottom');
+        _applyRegionBorders(cell, r, c, topology);
 
         // Highlight logic (only when not paused and no Smart Hint overlay is active)
-        if (!isPaused && !activeOverlay && (selRow >= 0 || (state.fastFillMode && state.fastFillDigit))) {
-          if (selRow >= 0) {
-            const inRow = r === selRow;
-            const inCol = c === selCol;
-            const boxR = Math.floor(r / 3) * 3;
-            const boxC = Math.floor(c / 3) * 3;
-            const inBox = boxR === selBoxR && boxC === selBoxC;
-
-            if (r === selRow && c === selCol) {
+        if (!isPaused && !activeOverlay && (selIdx >= 0 || (state.fastFillMode && state.fastFillDigit))) {
+          if (selIdx >= 0) {
+            if (i === selIdx) {
               cell.classList.add('selected');
-            } else if (inRow || inCol || inBox) {
-              cell.classList.add('highlighted');
+            } else if (useEnginePeers) {
+              if (SudokuEngine.arePeers(selIdx, i, topology)) {
+                cell.classList.add('highlighted');
+              }
+            } else if (selectedPeerSet) {
+              if (selectedPeerSet.has(i)) {
+                cell.classList.add('highlighted');
+              }
+            } else {
+              const inRow = r === selRow;
+              const inCol = c === selCol;
+              const inBox = Math.floor(r / 3) === Math.floor(selRow / 3) && Math.floor(c / 3) === Math.floor(selCol / 3);
+              if (inRow || inCol || inBox) {
+                cell.classList.add('highlighted');
+              }
             }
           }
 
           // Same number highlight (uses fast-fill digit if active, else selected cell's number)
-          if (settings.highlightSame !== false && targetNum !== 0 && val === targetNum && !(r === selRow && c === selCol)) {
+          if (settings.highlightSame !== false && targetNum !== 0 && val === targetNum && i !== selIdx) {
             cell.classList.add('same-number');
           }
         }
@@ -407,6 +441,20 @@ const UIBoard = (() => {
     if (po) {
       if (isPaused && !state.isFinished) po.classList.remove('hidden');
       else po.classList.add('hidden');
+    }
+
+    // Invoke topology-specific renderHooks if provided (Phase 4 extension point)
+    if (topology && topology.renderHooks) {
+      const hookCtx = { boardEl: boardEl(), cells, state, topology, isPaused };
+      if (typeof topology.renderHooks === 'function') {
+        topology.renderHooks(hookCtx);
+      } else if (typeof topology.renderHooks === 'object') {
+        if (typeof topology.renderHooks.afterRender === 'function') {
+          topology.renderHooks.afterRender(hookCtx);
+        } else if (typeof topology.renderHooks.render === 'function') {
+          topology.renderHooks.render(hookCtx);
+        }
+      }
     }
   }
 
