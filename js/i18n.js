@@ -442,13 +442,11 @@ const I18n = (() => {
       sound_mute: 'Tắt âm thanh',
       sound_unmute: 'Bật âm thanh',
 
-      // Mobile Notice
-      mobile_notice_badge: 'Tối ưu cho máy tính',
-      mobile_notice_title: 'Trải nghiệm tốt nhất trên máy tính',
-      mobile_notice_desc: 'Trò chơi được thiết kế cho màn hình máy tính (PC / Laptop) với thao tác chuột và bàn phím.',
-      mobile_notice_note: 'Hãy mở trên máy tính để có trải nghiệm thoải mái nhất.',
-      mobile_notice_spec: 'Độ phân giải khuyến nghị: 1280 × 720 trở lên',
-      mobile_notice_dismiss: 'Tôi hiểu rồi, vẫn tiếp tục xem'
+      // Print View
+      btn_print_board: 'In bàn cờ',
+      print_date_label: 'Ngày in',
+      print_daily_prefix: 'Thử thách ngày',
+      print_diff_label: 'Độ khó'
     },
 
     en: {
@@ -888,13 +886,11 @@ const I18n = (() => {
       sound_mute: 'Mute sound',
       sound_unmute: 'Unmute sound',
 
-      // Mobile Notice
-      mobile_notice_badge: 'Optimized for Desktop PC',
-      mobile_notice_title: 'Best Experienced on Desktop PC',
-      mobile_notice_desc: 'Designed for desktop screens (PC / Laptop) with mouse and keyboard controls.',
-      mobile_notice_note: 'Open on a computer for the most comfortable experience.',
-      mobile_notice_spec: 'Recommended resolution: 1280 × 720 or higher',
-      mobile_notice_dismiss: 'I understand, continue anyway'
+      // Print View
+      btn_print_board: 'Print puzzle',
+      print_date_label: 'Printed',
+      print_daily_prefix: 'Daily Challenge',
+      print_diff_label: 'Difficulty'
     }
   };
 

@@ -1,0 +1,1519 @@
+/* =========================================================
+   responsive.css - Unified Multi-Device Adaptive Layout & Print View
+   Pure Vanilla CSS3, Serene Porcelain & Twilight Design System
+   Tiers:
+     - Base Print Header & Pause Print Button
+     - Tier A: Non-F11 Desktop height fix (max-height: 700px and min-width: 768px)
+     - Tier B: Tablet / Narrow / F12 split (max-width: 1099px)
+     - Tier C: Mobile portrait (max-width: 767px)
+     - Tier D: Mobile landscape (max-height: 500px and orientation: landscape)
+     - Tier E: Touch / Coarse pointer (hover: none and pointer: coarse)
+     - Print View (@page + @media print, Original Puzzle Only)
+   ========================================================= */
+
+/* ===== Base Utilities ===== */
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.print-only-header {
+  display: none;
+}
+
+.pause-content #btn-resume,
+.pause-content #btn-print-board {
+  min-width: 184px;
+}
+
+.btn-print-board {
+  padding: 10px 20px;
+  font-size: 0.9rem;
+}
+
+/* =========================================================
+   TIER A - NON-F11 DESKTOP HEIGHT FIX (e.g. 1366x630)
+   ========================================================= */
+@media (max-height: 700px) and (min-width: 768px) {
+  .tab-content {
+    padding: 16px 28px 96px;
+  }
+
+  /* Home Lobby */
+  .home-container {
+    padding-top: 4px;
+    gap: clamp(6px, 1.2dvh, 10px);
+  }
+
+  .home-iso-board-wrapper {
+    width: 210px;
+    height: 94px;
+    margin-bottom: 0;
+  }
+
+  .home-iso-board {
+    width: 130px;
+    height: 96px;
+  }
+
+  .home-title {
+    font-size: clamp(1.55rem, 3.2dvh, 1.9rem);
+    margin-bottom: 0;
+  }
+
+  #btn-how-to-play,
+  .btn-how-to-play,
+  .home-container .btn-pill {
+    margin: 0 0 2px;
+    padding: 6px 18px;
+  }
+
+  .quick-play-card,
+  .diff-quick-card {
+    padding: 12px 10px 11px;
+    gap: 6px;
+  }
+
+  .quick-card-badge {
+    width: 38px;
+    height: 38px;
+  }
+
+  .home-zodiac-whisper {
+    margin-top: 2px;
+    padding: 7px 14px;
+  }
+
+  /* Variants Lobby */
+  #tab-variants {
+    padding: 14px 28px 100px;
+  }
+
+  #tab-variants .section-title {
+    font-size: 1.48rem;
+    margin-bottom: 4px;
+  }
+
+  #tab-variants .section-desc {
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+  }
+
+  #tab-variants .variants-grid {
+    gap: 14px;
+  }
+
+  #tab-variants .variant-card {
+    padding: 15px 16px;
+    gap: 4px;
+  }
+
+  #tab-variants .variant-card .variant-img svg {
+    width: 58px;
+    height: 58px;
+    margin-bottom: 4px;
+  }
+
+  #tab-variants .variant-card p {
+    font-size: 0.82rem;
+    margin-bottom: 2px;
+  }
+
+  #tab-variants .variant-rules-btn,
+  #tab-variants .btn-variant-rules {
+    margin-top: 4px;
+    padding: 5px 13px;
+  }
+
+  /* Daily Lobby */
+  #tab-daily {
+    padding: 12px 28px 96px;
+  }
+
+  .daily-left-panel {
+    padding: 16px 20px 14px;
+    gap: 10px;
+  }
+
+  .daily-big-trophy-container {
+    width: 126px;
+    height: 122px;
+  }
+
+  .daily-milestones-container {
+    padding-top: 38px;
+  }
+
+  .daily-right-panel {
+    padding: 16px 20px 14px;
+    gap: 10px;
+  }
+
+  .daily-cell,
+  .daily-day-cell {
+    height: clamp(32px, 4.4dvh, 40px);
+  }
+
+  .daily-detail-card {
+    padding: 11px 16px;
+    gap: 8px;
+  }
+
+  /* Profile Lobby */
+  #tab-profile {
+    padding: 14px 28px 98px;
+  }
+
+  .profile-container {
+    gap: 16px;
+  }
+
+  .profile-sidebar {
+    gap: 10px;
+  }
+
+  .profile-card {
+    padding: 13px 16px;
+  }
+
+  .profile-main {
+    gap: 10px;
+  }
+
+  .chart-card {
+    padding: 11px 16px;
+  }
+
+  .donut-chart {
+    width: 84px;
+    height: 84px;
+  }
+
+  .stats-group-card {
+    padding: 12px 16px;
+  }
+
+  .stats-group-header {
+    margin-bottom: 9px;
+    padding-bottom: 6px;
+  }
+
+  .stat-card,
+  .profile-stat-card {
+    padding: 9px 12px;
+  }
+
+  /* Achievements Modal (Prevent 2-line title clipping behind 0/5 pills) */
+  .modal-achievements {
+    height: min(600px, 90dvh);
+    max-height: 90dvh;
+  }
+
+  .ach-modal-header {
+    padding: 12px 20px;
+  }
+
+  .ach-modal-body {
+    padding: 12px 18px;
+    gap: 14px;
+  }
+
+  .ach-grid {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(90px, auto);
+    overflow-y: auto;
+    gap: 8px;
+  }
+
+  .ach-slot-tile {
+    min-height: 90px;
+    padding: 8px 6px 7px;
+    gap: 4px;
+  }
+
+  .ach-slot-name {
+    line-height: 1.2;
+  }
+
+  /* Gameplay Screen */
+  .game-header {
+    padding: 8px 16px;
+  }
+
+  .game-body {
+    padding: 12px 18px;
+    gap: 24px;
+  }
+
+  #sudoku-board,
+  .sudoku-board {
+    width: min(450px, calc(100dvh - 118px));
+    height: min(450px, calc(100dvh - 118px));
+  }
+
+  .hint-explanation-banner {
+    max-width: min(450px, calc(100dvh - 118px));
+    margin-bottom: 6px;
+    padding: 6px 10px;
+  }
+
+  .controls-panel {
+    gap: 11px;
+  }
+
+  .tool-btn {
+    min-height: 50px;
+    padding: 7px 5px;
+  }
+
+  .num-key,
+  .numpad-btn {
+    min-height: 52px;
+    padding: 9px 6px;
+  }
+}
+
+/* =========================================================
+   TIER B - TABLET / NARROW DESKTOP / F12 SPLIT (<= 1099px)
+   ========================================================= */
+@media (max-width: 1099px) {
+  .tab-content {
+    padding: 20px 24px 104px;
+  }
+
+  /* Profile: clean 1-column centered dashboard with generous bottom clearance */
+  #tab-profile {
+    padding: 20px 24px 108px;
+  }
+
+  .profile-container {
+    grid-template-columns: 1fr;
+    max-width: 740px;
+    gap: 16px;
+  }
+
+  .stats-grid-achievements {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Gameplay: tighten horizontal gap */
+  .game-body {
+    gap: 20px;
+    padding: 14px 16px;
+  }
+
+  .controls-panel {
+    width: 296px;
+  }
+}
+
+@media (max-width: 920px) {
+  #tab-daily {
+    padding: 18px 20px 108px;
+  }
+
+  #tab-daily.active {
+    justify-content: flex-start;
+  }
+
+  .daily-desktop-layout {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .daily-left-panel {
+    flex: none;
+    width: 100%;
+  }
+
+  .daily-big-trophy-container {
+    width: 132px;
+    height: 128px;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 768px) {
+  .quick-play-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .game-body {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px 20px;
+  }
+
+  #sudoku-board,
+  .sudoku-board {
+    width: min(430px, 86vw, calc(100dvh - 280px));
+    height: min(430px, 86vw, calc(100dvh - 280px));
+  }
+
+  .hint-explanation-banner {
+    max-width: min(430px, 86vw, calc(100dvh - 280px));
+  }
+
+  .controls-panel {
+    width: min(430px, 86vw);
+    max-width: 430px;
+    gap: 10px;
+  }
+
+  .tools-row {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+
+  .tool-btn {
+    min-height: 52px;
+    padding: 6px 4px;
+  }
+
+  .numpad {
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+  }
+
+  .num-key,
+  .numpad-btn {
+    min-height: 52px;
+    padding: 8px 4px;
+  }
+
+  .ach-modal-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .ach-grid {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(86px, auto);
+    max-height: 38dvh;
+    overflow-y: auto;
+  }
+}
+
+/* =========================================================
+   TIER C - MOBILE PORTRAIT (<= 767px)
+   ========================================================= */
+@media (max-width: 767px) {
+  /* Splash Screen */
+  .splash-icon {
+    width: 136px;
+    height: 136px;
+    margin-bottom: 1.4rem;
+  }
+
+  .splash-title {
+    font-size: 1.55rem;
+    padding: 0 16px;
+  }
+
+  .splash-subtitle {
+    font-size: 0.92rem;
+    margin-bottom: 1.8rem;
+    padding: 0 20px;
+  }
+
+  .btn-explore {
+    padding: 14px 28px;
+    font-size: 1rem;
+  }
+
+  /* Full-Width Bottom Navigation Bar (Flush to Bottom Edge) */
+  .navbar {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+    gap: 2px;
+  }
+
+  .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    min-width: 0;
+  }
+
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Lobby Tab Content Clearance Above Bottom Navbar */
+  .tab-content,
+  #tab-home,
+  #tab-daily,
+  #tab-variants,
+  #tab-profile {
+    padding: 14px 14px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  /* Home Lobby */
+  .home-container {
+    padding-top: 2px;
+    gap: 8px;
+  }
+
+  .home-iso-board-wrapper {
+    width: 180px;
+    height: 88px;
+    margin-bottom: 0;
+  }
+
+  .home-iso-board {
+    width: 122px;
+    height: 90px;
+  }
+
+  .home-title {
+    font-size: 1.55rem;
+    margin-bottom: 0;
+  }
+
+  .quick-play-cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .quick-play-card,
+  .diff-quick-card {
+    padding: 13px 10px 12px;
+    gap: 6px;
+  }
+
+  .quick-card-badge {
+    width: 38px;
+    height: 38px;
+  }
+
+  .quick-card-tag {
+    font-size: 0.92rem;
+  }
+
+  .quick-card-desc {
+    font-size: 0.72rem;
+  }
+
+  /* Legend spans full width horizontally at bottom */
+  .quick-play-card.card-legend,
+  .diff-quick-card.card-legend {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .quick-play-card.card-legend .quick-card-body,
+  .diff-quick-card.card-legend .quick-card-body {
+    align-items: flex-start;
+    flex: 1;
+  }
+
+  .quick-play-card.card-legend .quick-card-action,
+  .diff-quick-card.card-legend .quick-card-action {
+    margin-top: 0;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .home-zodiac-whisper {
+    padding: 8px 12px;
+  }
+
+  .whisper-text {
+    font-size: 0.74rem;
+  }
+
+  /* Variants Lobby */
+  .section-title {
+    font-size: 1.35rem;
+  }
+
+  .section-desc {
+    font-size: 0.86rem;
+    margin-bottom: 16px;
+  }
+
+  .variants-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .variant-card {
+    padding: 18px 16px;
+  }
+
+  .variant-card .variant-img svg {
+    width: 62px;
+    height: 62px;
+  }
+
+  /* Daily Lobby */
+  #tab-daily.active {
+    justify-content: flex-start;
+  }
+
+  .daily-desktop-layout {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .daily-left-panel {
+    flex: none;
+    width: 100%;
+    padding: 16px 16px 14px;
+    border-radius: 20px;
+    gap: 10px;
+  }
+
+  .daily-big-trophy-container {
+    width: 118px;
+    height: 114px;
+  }
+
+  .daily-right-panel {
+    padding: 16px 14px 14px;
+    border-radius: 20px;
+    gap: 12px;
+  }
+
+  .daily-weekdays-row,
+  .daily-grid,
+  .daily-calendar-grid {
+    column-gap: 4px;
+  }
+
+  .daily-cell,
+  .daily-day-cell {
+    max-width: none;
+    height: 40px;
+    font-size: 0.86rem;
+    border-radius: 11px;
+  }
+
+  .daily-detail-card {
+    padding: 12px 14px;
+  }
+
+  .daily-detail-bottom-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .daily-detail-stats {
+    justify-content: space-around;
+  }
+
+  .daily-btn-play {
+    width: 100%;
+  }
+
+  /* Profile Lobby */
+  .profile-container {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .difficulty-tabs {
+    padding: 4px;
+    gap: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .diff-tab {
+    padding: 7px 6px;
+    font-size: 0.74rem;
+  }
+
+  .overview-container {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .overview-details {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .overview-stat-row {
+    padding: 10px 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .stats-grid-achievements,
+  .stats-grid-time {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .stat-card,
+  .profile-stat-card {
+    padding: 10px 12px;
+  }
+
+  .stat-card .stat-label,
+  .profile-stat-card .stat-label {
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  /* ===== Gameplay Screen: 2-Row Ultra-Slim Header (Zero HTML Duplication) ===== */
+  .game-header {
+    display: grid;
+    grid-template-columns: 36px 56px 1fr 32px 32px auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 5px;
+    padding: 6px 10px 7px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .game-header .game-info-bar,
+  .game-header .info-item-timer,
+  .game-header .timer-row {
+    display: contents;
+  }
+
+  /* Row 1: Back (left), Difficulty (center), Sound + Pause + Give Up (right) */
+  #btn-back {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    width: 34px;
+    height: 34px;
+  }
+
+  #btn-back svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .info-item-difficulty {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    justify-self: center;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .info-item-difficulty .info-label {
+    display: none;
+  }
+
+  #info-difficulty {
+    font-size: 0.92rem;
+    font-weight: 700;
+    min-height: 22px;
+  }
+
+  #btn-sound-game {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  #btn-pause {
+    grid-column: 5;
+    grid-row: 1;
+    justify-self: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  #btn-sound-game svg,
+  #btn-pause svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  #btn-give-up-header {
+    grid-column: 6;
+    grid-row: 1;
+    justify-self: end;
+    font-size: 0.75rem;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+
+  /* Row 2: Mistakes (left), Score + Badges (center), Timer (right) */
+  .info-item-mistakes {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .info-item-score {
+    grid-column: 3 / 5;
+    grid-row: 2;
+    justify-self: center;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .info-item-timer > .info-label {
+    display: none;
+  }
+
+  #info-timer {
+    grid-column: 5 / 7;
+    grid-row: 2;
+    justify-self: end;
+    font-size: 0.84rem;
+    min-width: 58px;
+    min-height: 20px;
+  }
+
+  .info-item-mistakes .info-label,
+  .info-item-score .info-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.3px;
+  }
+
+  .info-item-mistakes .info-value,
+  .info-item-score .info-value {
+    font-size: 0.84rem;
+  }
+
+  .mistake-row,
+  .score-row {
+    min-height: 20px;
+    gap: 4px;
+  }
+
+  .streak-badge,
+  .debt-badge {
+    font-size: 0.6rem;
+    padding: 1px 5px;
+  }
+
+  /* Gameplay Body: Vertical Zero-Scroll 100dvh Fit */
+  .game-body {
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 1.8dvh, 16px);
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+
+  .board-wrapper {
+    width: 100%;
+    max-width: 95vw;
+  }
+
+  #sudoku-board,
+  .sudoku-board {
+    width: min(95vw, 50dvh);
+    height: min(95vw, 50dvh);
+    box-shadow:
+      0 0 0 3px rgba(255, 255, 255, 0.94),
+      0 0 0 4px rgba(203, 213, 225, 0.78),
+      0 12px 28px -6px rgba(15, 23, 42, 0.12);
+  }
+
+  [data-theme="dark"] #sudoku-board,
+  [data-theme="dark"] .sudoku-board {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 4px var(--border-strong),
+      0 14px 32px -6px rgba(2, 6, 23, 0.65);
+  }
+
+  .cell {
+    font-size: clamp(1.05rem, 5.2vw, 1.45rem);
+  }
+
+  .cell-notes {
+    inset: 1px;
+  }
+
+  .cell-notes .note {
+    font-size: clamp(0.42rem, 1.9vw, 0.56rem);
+  }
+
+  /* Compact Hint Banner Matching Board Width */
+  .hint-explanation-banner {
+    width: min(95vw, 50dvh);
+    max-width: 95vw;
+    margin-bottom: 6px;
+    padding: 6px 9px;
+    gap: 4px;
+    font-size: 0.74rem;
+  }
+
+  .hint-banner-text {
+    font-size: 0.73rem;
+    line-height: 1.32;
+    min-height: 2.64em;
+  }
+
+  .btn-hint-step,
+  .btn-hint-close {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Controls Panel: 1-Row Flat 6-Tool Bar + 1-Row 9-Digit Numpad */
+  .controls-panel {
+    width: min(95vw, 440px);
+    max-width: 95vw;
+    gap: 8px;
+  }
+
+  .tools-row {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+  }
+
+  .tool-btn {
+    min-height: 54px;
+    padding: 6px 2px 4px;
+    gap: 3px;
+    justify-content: flex-start;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    box-shadow: none;
+  }
+
+  .tool-btn:hover {
+    background: var(--primary-bg);
+    border-color: transparent;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .tool-btn:active {
+    transform: scale(0.94);
+    box-shadow: none;
+  }
+
+  .tool-btn.active,
+  [data-theme="dark"] .tool-btn.active,
+  .tool-btn#btn-auto-notes.active,
+  [data-theme="dark"] .tool-btn#btn-auto-notes.active {
+    background: var(--primary-bg);
+    border-color: var(--primary-ring);
+    box-shadow: none;
+  }
+
+  .tool-btn#btn-fast-fill.active,
+  [data-theme="dark"] .tool-btn#btn-fast-fill.active {
+    border-width: 1px;
+    box-shadow: none;
+  }
+
+  .tool-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tool-label {
+    font-size: 0.62rem;
+    line-height: 1.12;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .tool-badge {
+    top: 1px;
+    right: 2px;
+    font-size: 0.52rem;
+    padding: 1px 4px;
+    min-width: 15px;
+    text-align: center;
+    box-shadow: none;
+  }
+
+  /* Single Horizontal Row of 9 Digits */
+  .numpad {
+    grid-template-columns: repeat(9, 1fr);
+    gap: 4px;
+  }
+
+  .num-key,
+  .numpad-btn {
+    min-height: 52px;
+    padding: 7px 2px 6px;
+    border-radius: 10px;
+  }
+
+  .num-key .num-digit,
+  .numpad-btn .num-digit {
+    font-size: clamp(1.15rem, 4.8vw, 1.42rem);
+  }
+
+  .num-key .num-remaining,
+  .numpad-btn .num-remaining {
+    font-size: 0.62rem;
+    margin-top: 2px;
+  }
+
+  .num-key.locked-digit,
+  .numpad-btn.locked-digit {
+    transform: translateY(-2px);
+  }
+
+  /* Strictly preserve completed digit muscle-memory slot */
+  .num-key.completed,
+  .numpad-btn.completed {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    opacity: 0 !important;
+  }
+
+  /* Modals on Mobile */
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal,
+  .modal-box {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: 90dvh;
+    border-radius: 18px;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+  }
+
+  /* Achievements Modal Stacked 1-Column */
+  .modal-achievements {
+    height: min(88dvh, 680px);
+    max-height: 90dvh;
+  }
+
+  .ach-modal-header {
+    padding: 12px 14px;
+  }
+
+  .ach-modal-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+    padding: 12px 14px;
+    overflow-y: auto;
+  }
+
+  .ach-grid {
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: minmax(78px, auto);
+    max-height: 36dvh;
+    overflow-y: auto;
+    gap: 7px;
+  }
+
+  .ach-slot-tile {
+    min-height: 76px;
+    padding: 7px 4px 6px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+
+  .ach-slot-name {
+    font-size: 0.63rem;
+  }
+
+  .ach-detail-panel {
+    overflow: visible;
+  }
+
+  .ach-milestone-list {
+    overflow-y: visible;
+  }
+
+  /* Settings, Zodiac & Revive Modals */
+  .settings-body {
+    padding: 14px 16px;
+    max-height: calc(90dvh - 64px);
+  }
+
+  .setting-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .zodiac-modal-body {
+    padding: 14px 16px 18px;
+    max-height: calc(90dvh - 68px);
+  }
+
+  .zodiac-controls-row {
+    flex-direction: column;
+  }
+
+  .zodiac-auto-box {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .zodiac-default-btn {
+    width: 100%;
+  }
+
+  .revive-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  /* Spotlight Tour Popover on Mobile */
+  .tour-popover,
+  .tour-popover.is-celebration {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    padding: 14px 16px 13px;
+    border-radius: 16px;
+  }
+
+  .tour-popover-title {
+    font-size: 0.96rem;
+  }
+
+  .tour-popover-desc {
+    font-size: 0.82rem;
+    margin-bottom: 10px;
+  }
+
+  /* Toast & Achievement Popups */
+  .toast {
+    top: max(14px, env(safe-area-inset-top));
+    max-width: calc(100vw - 24px);
+  }
+
+  .toast-content {
+    white-space: normal;
+    font-size: 0.84rem;
+    padding: 10px 16px;
+    border-radius: 16px;
+  }
+
+  .achievement-popup-stack {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
+/* =========================================================
+   TIER D - MOBILE LANDSCAPE (max-height: 500px & landscape)
+   ========================================================= */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-header {
+    display: flex;
+    align-items: center;
+    padding: 4px 12px;
+    gap: 6px;
+  }
+
+  .game-header .game-info-bar {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .game-header .info-item-timer,
+  .game-header .timer-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .game-header .info-label {
+    display: none;
+  }
+
+  .game-body {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 6px 12px;
+    overflow: hidden;
+  }
+
+  .board-wrapper {
+    width: auto;
+    max-width: none;
+  }
+
+  #sudoku-board,
+  .sudoku-board {
+    width: min(78dvh, 46vw);
+    height: min(78dvh, 46vw);
+  }
+
+  .hint-explanation-banner {
+    width: min(78dvh, 46vw);
+    max-width: min(78dvh, 46vw);
+    margin-bottom: 4px;
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+
+  .cell {
+    font-size: clamp(0.85rem, 4.2dvh, 1.2rem);
+  }
+
+  .controls-panel {
+    width: min(44vw, 310px);
+    max-width: 310px;
+    gap: 7px;
+  }
+
+  .tools-row {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .tool-btn {
+    min-height: 40px;
+    padding: 4px 3px;
+    justify-content: center;
+    background: var(--surface-porcelain);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-tactile-key);
+  }
+
+  .tool-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .tool-label {
+    font-size: 0.58rem;
+  }
+
+  .numpad {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .num-key,
+  .numpad-btn {
+    min-height: 40px;
+    padding: 4px 3px;
+  }
+
+  .num-key .num-digit,
+  .numpad-btn .num-digit {
+    font-size: 1.12rem;
+  }
+
+  .num-key .num-remaining,
+  .numpad-btn .num-remaining {
+    font-size: 0.58rem;
+    margin-top: 1px;
+  }
+
+  .navbar {
+    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+  }
+}
+
+/* =========================================================
+   TIER E - TOUCH / COARSE POINTER OPTIMIZATIONS
+   ========================================================= */
+@media (hover: none) and (pointer: coarse) {
+  .cell,
+  .num-key,
+  .numpad-btn,
+  .tool-btn,
+  .nav-item,
+  .quick-play-card,
+  .diff-card,
+  .diff-tab,
+  .daily-cell,
+  .daily-day-cell,
+  .variant-card,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .btn-icon,
+  .btn-icon-sm,
+  .btn-pill,
+  .btn-modal-close,
+  .btn-hint-step,
+  .btn-hint-close,
+  .ach-slot-tile,
+  .zodiac-card {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Hide desktop keyboard shortcut controls & hints on pure touch devices */
+  .setting-row-shortcuts {
+    display: none !important;
+  }
+
+  #pause-overlay .pause-subtext {
+    display: none !important;
+  }
+}
+
+/* =========================================================
+   PRINT VIEW - CRISP A4 PORTRAIT (ORIGINAL PUZZLE ONLY)
+   ========================================================= */
+@page {
+  size: A4 portrait;
+  margin: 16mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  html,
+  body,
+  [data-theme="dark"],
+  [data-theme="dark"] body,
+  #screen-game,
+  [data-theme="dark"] #screen-game {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
+    color: #0F172A !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Hide everything except the puzzle header & 9x9 board */
+  #screen-splash,
+  #screen-lobby,
+  .navbar,
+  .game-header,
+  .controls-panel,
+  .hint-explanation-banner,
+  #pause-overlay,
+  .modal-overlay,
+  .tour-root,
+  .toast,
+  .achievement-popup-stack,
+  #zodiac-ambient-constellation {
+    display: none !important;
+  }
+
+  #screen-game {
+    position: static !important;
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .game-body {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 6mm 0 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    overflow: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .board-wrapper {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    width: 150mm !important;
+    max-width: 150mm !important;
+    margin: 0 auto !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-only-header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 2.5mm !important;
+    width: 150mm !important;
+    margin-bottom: 8mm !important;
+    padding-bottom: 4mm !important;
+    border-bottom: 1.5px solid #0F172A !important;
+    color: #0F172A !important;
+    text-align: center !important;
+  }
+
+  .print-header-brand {
+    font-size: 20pt !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+    color: #0F172A !important;
+    line-height: 1.15 !important;
+  }
+
+  .print-header-meta {
+    font-size: 11pt !important;
+    font-weight: 600 !important;
+    color: #334155 !important;
+    line-height: 1.3 !important;
+  }
+
+  #sudoku-board,
+  .sudoku-board,
+  [data-theme="dark"] #sudoku-board,
+  [data-theme="dark"] .sudoku-board {
+    width: 150mm !important;
+    height: 150mm !important;
+    background: #FFFFFF !important;
+    border: 2.5px solid #0F172A !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  /* High-specificity ID selectors ensure print beats all Light/Dark gameplay & Smart Hint rules */
+  #sudoku-board .cell,
+  [data-theme="dark"] #sudoku-board .cell {
+    background: #FFFFFF !important;
+    border-right: 1px solid #64748B !important;
+    border-bottom: 1px solid #64748B !important;
+    box-shadow: none !important;
+    font-size: 22pt !important;
+    opacity: 1 !important;
+  }
+
+  #sudoku-board .cell.selected,
+  #sudoku-board .cell.highlighted,
+  #sudoku-board .cell.same-number,
+  #sudoku-board .cell.error,
+  #sudoku-board .cell.hint-flash,
+  #sudoku-board .cell.hint-dimmed,
+  #sudoku-board .cell.hint-pattern,
+  #sudoku-board .cell.hint-pattern-secondary,
+  #sudoku-board .cell.hint-pivot,
+  #sudoku-board .cell.hint-color-a,
+  #sudoku-board .cell.hint-color-b,
+  #sudoku-board .cell.hint-target,
+  #sudoku-board .cell.hint-target.hint-target-final,
+  [data-theme="dark"] #sudoku-board .cell.selected,
+  [data-theme="dark"] #sudoku-board .cell.highlighted,
+  [data-theme="dark"] #sudoku-board .cell.same-number,
+  [data-theme="dark"] #sudoku-board .cell.error,
+  [data-theme="dark"] #sudoku-board .cell.hint-flash,
+  [data-theme="dark"] #sudoku-board .cell.hint-dimmed,
+  [data-theme="dark"] #sudoku-board .cell.hint-pattern,
+  [data-theme="dark"] #sudoku-board .cell.hint-pattern-secondary,
+  [data-theme="dark"] #sudoku-board .cell.hint-pivot,
+  [data-theme="dark"] #sudoku-board .cell.hint-color-a,
+  [data-theme="dark"] #sudoku-board .cell.hint-color-b,
+  [data-theme="dark"] #sudoku-board .cell.hint-target,
+  [data-theme="dark"] #sudoku-board .cell.hint-target.hint-target-final {
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+  }
+
+  #sudoku-board .cell.conflict-flash::after {
+    display: none !important;
+  }
+
+  #sudoku-board .cell.box-right,
+  [data-theme="dark"] #sudoku-board .cell.box-right {
+    border-right: 2.5px solid #0F172A !important;
+  }
+
+  #sudoku-board .cell.box-bottom,
+  [data-theme="dark"] #sudoku-board .cell.box-bottom {
+    border-bottom: 2.5px solid #0F172A !important;
+  }
+
+  #sudoku-board > .cell:nth-child(9n),
+  [data-theme="dark"] #sudoku-board > .cell:nth-child(9n) {
+    border-right: none !important;
+  }
+
+  #sudoku-board > .cell:nth-child(n+73),
+  [data-theme="dark"] #sudoku-board > .cell:nth-child(n+73) {
+    border-bottom: none !important;
+  }
+
+  /* Original Puzzle Only: show ONLY given digits in crisp dark bold */
+  #sudoku-board .cell.given .cell-value,
+  [data-theme="dark"] #sudoku-board .cell.given .cell-value {
+    display: block !important;
+    color: #0F172A !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+  }
+
+  #sudoku-board .cell.user .cell-value,
+  #sudoku-board .cell.error .cell-value,
+  #sudoku-board .cell .cell-notes,
+  [data-theme="dark"] #sudoku-board .cell.user .cell-value,
+  [data-theme="dark"] #sudoku-board .cell.error .cell-value,
+  [data-theme="dark"] #sudoku-board .cell .cell-notes {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

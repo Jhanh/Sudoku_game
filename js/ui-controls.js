@@ -273,6 +273,16 @@ const UIControls = (() => {
     if (resumeBtn) {
       resumeBtn.addEventListener('click', () => Game.togglePause());
     }
+    const printBtn = document.getElementById('btn-print-board');
+    if (printBtn) {
+      printBtn.addEventListener('click', () => {
+        if (typeof App !== 'undefined' && typeof App.printBoard === 'function') {
+          App.printBoard();
+        } else if (typeof window !== 'undefined' && typeof window.print === 'function') {
+          window.print();
+        }
+      });
+    }
   }
 
   /* ---- streak milestone glow & pop (Task P1-03 Option 2) ---- */

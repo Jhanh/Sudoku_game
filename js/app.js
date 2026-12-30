@@ -1867,28 +1867,67 @@ const App = (() => {
     _syncShortcutTooltips();
   }
 
-  /* ---- mobile device detection & polite notice ---- */
-  function initMobileNotice() {
-    const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    if (isMobileUA) {
-      document.body.classList.add('mobile-device');
-    }
-    const overlay = document.getElementById('mobile-notice-overlay');
-    const dismissBtn = document.getElementById('btn-dismiss-mobile-notice');
-    if (overlay && dismissBtn) {
-      let dismissed = false;
-      try {
-        dismissed = sessionStorage.getItem('sudoku_mobile_notice_dismissed') === '1';
-      } catch (_) {}
-      if (dismissed) {
-        overlay.classList.add('dismissed');
+  /* ---- A4 Print View (Original Puzzle Only) ---- */
+  let printPopulatedPausedBoard = false;
+
+  function _populatePrintView() {
+    const metaEl = document.getElementById('print-meta');
+    const st = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+
+    if (metaEl) {
+      const todayFormatted = _formatDateDisplay(_getTodayStr());
+      const printDateLabel = t('print_date_label', isEn() ? 'Printed' : 'Ngày in');
+      if (st) {
+        const diffLabel = t('diff_' + st.difficulty, (Game.DIFF_LABELS && Game.DIFF_LABELS[st.difficulty]) || st.difficulty || '');
+        if (st.isDaily) {
+          const dailyDate = _formatDateDisplay(st.dailyDateStr || st.dailyDate || _getTodayStr());
+          const dailyPrefix = t('print_daily_prefix', isEn() ? 'Daily Challenge' : 'Thử thách ngày');
+          metaEl.textContent = `${dailyPrefix} ${dailyDate} - ${diffLabel} - ${printDateLabel}: ${todayFormatted}`;
+        } else {
+          const diffTitle = t('print_diff_label', isEn() ? 'Difficulty' : 'Độ khó');
+          metaEl.textContent = `${diffTitle}: ${diffLabel} - ${printDateLabel}: ${todayFormatted}`;
+        }
+      } else {
+        metaEl.textContent = `${printDateLabel}: ${todayFormatted}`;
       }
-      dismissBtn.addEventListener('click', () => {
-        overlay.classList.add('dismissed');
-        try {
-          sessionStorage.setItem('sudoku_mobile_notice_dismissed', '1');
-        } catch (_) {}
-      });
+    }
+
+    // While paused, UIBoard hides cell text for anti-cheat; temporarily fill given clues for print
+    if (st && st.isPaused && !st.isFinished && Array.isArray(st.puzzle) && Array.isArray(st.given)) {
+      const board = document.getElementById('sudoku-board');
+      if (board) {
+        const cellNodes = board.querySelectorAll('.cell');
+        if (cellNodes.length === 81) {
+          for (let i = 0; i < 81; i++) {
+            const valSpan = cellNodes[i].querySelector('.cell-value');
+            if (!valSpan) continue;
+            if (st.given[i] && st.puzzle[i]) {
+              valSpan.textContent = String(st.puzzle[i]);
+              valSpan.style.display = '';
+            } else {
+              valSpan.textContent = '';
+            }
+          }
+          printPopulatedPausedBoard = true;
+        }
+      }
+    }
+  }
+
+  function _restoreAfterPrint() {
+    if (!printPopulatedPausedBoard) return;
+    printPopulatedPausedBoard = false;
+    const st = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
+    if (st && typeof UIBoard !== 'undefined' && typeof UIBoard.render === 'function') {
+      UIBoard.render(st);
+    }
+  }
+
+  function printBoard() {
+    if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+    _populatePrintView();
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
     }
   }
 
@@ -2850,8 +2889,23 @@ const App = (() => {
     Tutorial.bindEvents();
     Profile.bindEvents();
     Variants.init();
-    initMobileNotice();
     _initDailyChallenge();
+
+    // Sync A4 Print View metadata & paused board clues on Ctrl+P or button click
+    window.addEventListener('beforeprint', _populatePrintView);
+    window.addEventListener('afterprint', _restoreAfterPrint);
+    if (typeof window.matchMedia === 'function') {
+      const printMql = window.matchMedia('print');
+      const onPrintMqlChange = (mql) => {
+        if (mql.matches) _populatePrintView();
+        else _restoreAfterPrint();
+      };
+      if (typeof printMql.addEventListener === 'function') {
+        printMql.addEventListener('change', onPrintMqlChange);
+      } else if (typeof printMql.addListener === 'function') {
+        printMql.addListener(onPrintMqlChange);
+      }
+    }
 
     // Reset via URL query param ?reset=1
     if (typeof window !== 'undefined' && window.location && window.location.search && window.location.search.includes('reset=1')) {
@@ -2907,6 +2961,7 @@ const App = (() => {
     closeBuyHintModal,
     resumeGame,
     onLanguageChange,
+    printBoard,
     renderDailyTrophy: _renderDailyTrophy,
     refreshZodiacUI,
     onZodiacStreakReset,

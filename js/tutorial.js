@@ -92,6 +92,26 @@ const Tutorial = (() => {
     return '';
   }
 
+  function _isTouchDevice() {
+    return Boolean(
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none) and (pointer: coarse)').matches
+    );
+  }
+
+  function _adaptTouchCopy(str, isHtml = false) {
+    if (!str || !_isTouchDevice()) return str;
+    let out = String(str);
+    if (isHtml) {
+      out = out.replace(/\s*\(<kbd\b[^>]*>.*?<\/kbd>\)/gi, '');
+      out = out.replace(/<kbd\b[^>]*>.*?<\/kbd>/gi, '');
+    } else {
+      out = out.replace(/\s*\((?:hoặc nhấn[^)]*|or press[^)]*|[A-Z])\)/g, '');
+    }
+    return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+  }
+
   function _getGameState() {
     return (typeof Game !== 'undefined' && typeof Game.getState === 'function')
       ? Game.getState()
@@ -218,19 +238,24 @@ const Tutorial = (() => {
     if (!popoverEl) return;
     const vw = window.innerWidth || 1366;
     const vh = window.innerHeight || 768;
+    const isNarrow = vw < 768;
+    const margin = isNarrow ? 12 : VIEWPORT_MARGIN;
+    const gap = isNarrow ? 10 : POPOVER_GAP;
     const popRect = popoverEl.getBoundingClientRect();
-    const popW = Math.min(popRect.width || 382, vw - VIEWPORT_MARGIN * 2);
+    const popW = Math.min(popRect.width || (isNarrow ? vw - margin * 2 : 382), vw - margin * 2);
     const popH = popRect.height || 210;
-    const minX = VIEWPORT_MARGIN;
-    const maxX = Math.max(minX, vw - VIEWPORT_MARGIN - popW);
-    const minY = VIEWPORT_MARGIN;
-    const maxY = Math.max(minY, vh - VIEWPORT_MARGIN - popH);
+    const minX = margin;
+    const maxX = Math.max(minX, vw - margin - popW);
+    const minY = margin;
+    const maxY = Math.max(minY, vh - margin - popH);
 
     const candidates = [];
     const anchor = anchorRect || cutouts[0] || null;
-    const order = Array.isArray(preferredOrder) && preferredOrder.length > 0
-      ? preferredOrder
-      : ['bottom', 'top', 'right', 'left'];
+    const order = isNarrow
+      ? ['top', 'bottom']
+      : (Array.isArray(preferredOrder) && preferredOrder.length > 0
+        ? preferredOrder
+        : ['bottom', 'top', 'right', 'left']);
 
     const addCandidate = (placement, idealX, idealY, priority) => {
       const cx = _clamp(idealX, minX, maxX);
@@ -238,44 +263,85 @@ const Tutorial = (() => {
       const box = { left: cx, top: cy, right: cx + popW, bottom: cy + popH };
       let overlap = 0;
       for (let i = 0; i < cutouts.length; i++) {
-        overlap += _overlapArea(box, cutouts[i], 10);
+        overlap += _overlapArea(box, cutouts[i], isNarrow ? 6 : 10);
       }
       const drift = Math.hypot(cx - idealX, cy - idealY);
       candidates.push({ placement, x: cx, y: cy, overlap, drift, priority });
     };
 
-    if (anchor) {
-      const centerX = anchor.left + (anchor.width - popW) / 2;
-      const centerY = anchor.top + (anchor.height - popH) / 2;
-      const placements = {
-        top: [centerX, anchor.top - POPOVER_GAP - popH],
-        bottom: [centerX, anchor.bottom + POPOVER_GAP],
-        left: [anchor.left - POPOVER_GAP - popW, centerY],
-        right: [anchor.right + POPOVER_GAP, centerY]
-      };
-      order.forEach((dir, idx) => {
-        const pt = placements[dir];
-        if (pt) addCandidate(dir, pt[0], pt[1], idx);
-      });
-    }
-
-    // Extra safe panel/viewport fallback positions for multi-cutout interactive steps
-    const controlsEl = document.querySelector('.controls-panel');
-    if (controlsEl && inSandbox) {
-      const cr = controlsEl.getBoundingClientRect();
-      if (cr.width > 0 && cr.height > 0) {
-        addCandidate('top', cr.left + (cr.width - popW) / 2, cr.top, 10);
-        addCandidate('bottom', cr.left + (cr.width - popW) / 2, cr.bottom - popH, 11);
+    if (isNarrow) {
+      const centeredX = (vw - popW) / 2;
+      if (cutouts.length > 0) {
+        let minTop = Infinity;
+        let maxBottom = -Infinity;
+        for (let i = 0; i < cutouts.length; i++) {
+          if (cutouts[i].top < minTop) minTop = cutouts[i].top;
+          if (cutouts[i].bottom > maxBottom) maxBottom = cutouts[i].bottom;
+        }
+        // Prefer clean vertical bands above or below all spotlighted elements
+        const preferBottomFirst = anchor && (anchor.top + anchor.height / 2) < vh * 0.45;
+        if (preferBottomFirst) {
+          addCandidate('bottom', centeredX, maxBottom + gap, 0);
+          addCandidate('top', centeredX, minTop - gap - popH, 1);
+        } else {
+          addCandidate('top', centeredX, minTop - gap - popH, 0);
+          addCandidate('bottom', centeredX, maxBottom + gap, 1);
+        }
+        if (anchor) {
+          addCandidate('top', centeredX, anchor.top - gap - popH, 2);
+          addCandidate('bottom', centeredX, anchor.bottom + gap, 3);
+        }
+        // Check vertical gap between stacked cutouts (e.g. board cell + numpad)
+        if (cutouts.length >= 2) {
+          const sorted = [...cutouts].sort((a, b) => a.top - b.top);
+          for (let i = 0; i < sorted.length - 1; i++) {
+            const bandTop = sorted[i].bottom + gap;
+            const bandBot = sorted[i + 1].top - gap;
+            if (bandBot - bandTop >= popH) {
+              addCandidate('bottom', centeredX, bandTop + (bandBot - bandTop - popH) / 2, 4);
+            }
+          }
+        }
       }
-    }
+      addCandidate('top', centeredX, minY, 12);
+      addCandidate('bottom', centeredX, maxY, 13);
+      if (isCenterFallback || !anchor) {
+        addCandidate('center', centeredX, (vh - popH) / 2, isCenterFallback ? 5 : 20);
+      }
+    } else {
+      if (anchor) {
+        const centerX = anchor.left + (anchor.width - popW) / 2;
+        const centerY = anchor.top + (anchor.height - popH) / 2;
+        const placements = {
+          top: [centerX, anchor.top - gap - popH],
+          bottom: [centerX, anchor.bottom + gap],
+          left: [anchor.left - gap - popW, centerY],
+          right: [anchor.right + gap, centerY]
+        };
+        order.forEach((dir, idx) => {
+          const pt = placements[dir];
+          if (pt) addCandidate(dir, pt[0], pt[1], idx);
+        });
+      }
 
-    // Viewport corners & center fallbacks
-    addCandidate('top', maxX, minY + 64, 20);
-    addCandidate('bottom', maxX, maxY, 21);
-    addCandidate('top', minX, minY + 64, 22);
-    addCandidate('bottom', minX, maxY, 23);
-    if (isCenterFallback || !anchor) {
-      addCandidate('center', (vw - popW) / 2, (vh - popH) / 2, isCenterFallback ? 5 : 30);
+      // Extra safe panel/viewport fallback positions for multi-cutout interactive steps
+      const controlsEl = document.querySelector('.controls-panel');
+      if (controlsEl && inSandbox) {
+        const cr = controlsEl.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0) {
+          addCandidate('top', cr.left + (cr.width - popW) / 2, cr.top, 10);
+          addCandidate('bottom', cr.left + (cr.width - popW) / 2, cr.bottom - popH, 11);
+        }
+      }
+
+      // Viewport corners & center fallbacks
+      addCandidate('top', maxX, minY + 64, 20);
+      addCandidate('bottom', maxX, maxY, 21);
+      addCandidate('top', minX, minY + 64, 22);
+      addCandidate('bottom', minX, maxY, 23);
+      if (isCenterFallback || !anchor) {
+        addCandidate('center', (vw - popW) / 2, (vh - popH) / 2, isCenterFallback ? 5 : 30);
+      }
     }
 
     // Pick lowest overlap first, then minimal clamp drift, then preferred priority
@@ -454,9 +520,9 @@ const Tutorial = (() => {
       };
     }
 
-    // Step 4: Match HUD bar (.game-info-bar)
+    // Step 4: Match HUD bar (.game-info-bar, or .game-header on mobile where .game-info-bar uses display: contents)
     if (currentStep === 4) {
-      const hudRect = _measureElements('.game-info-bar', 8, 14);
+      const hudRect = _measureElements('.game-info-bar', 8, 14) || _measureElements('.game-header', 6, 14);
       return {
         icon: 'target',
         counterText,
@@ -793,15 +859,15 @@ const Tutorial = (() => {
       const pct = view.isCelebration ? 100 : Math.min(100, Math.round((currentStep / TOTAL_STEPS) * 1000) / 10);
       progressFill.style.width = `${pct}%`;
     }
-    if (titleEl) titleEl.textContent = view.title;
-    if (descEl) descEl.innerHTML = view.desc;
+    if (titleEl) titleEl.textContent = _adaptTouchCopy(view.title, false);
+    if (descEl) descEl.innerHTML = _adaptTouchCopy(view.desc, true);
 
     if (promptWrap && promptIcon && promptText) {
       if (view.prompt && view.prompt.text) {
         promptWrap.classList.remove('hidden');
         promptWrap.classList.toggle('is-done', Boolean(view.prompt.done));
         promptIcon.innerHTML = _icon(view.prompt.icon || 'circle-arrow-right', 15);
-        promptText.textContent = view.prompt.text;
+        promptText.textContent = _adaptTouchCopy(view.prompt.text, false);
       } else {
         promptWrap.classList.add('hidden');
         promptWrap.classList.remove('is-done');
