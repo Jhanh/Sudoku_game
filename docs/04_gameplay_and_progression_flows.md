@@ -23,12 +23,12 @@ sequenceDiagram
         Game->>Game: rawScore += round(Base * streakMult)
         Game->>Game: score = Math.max(0, rawScore)
         Game->>Storage: Xóa ghi chú liên đới nếu bật autoClearNotes
-        Game->>Sound: playCorrect() hoặc playDigitComplete()
+        Game->>Sound: playCorrect() / playDigitComplete() & vibrate()
     else Điền sai (n != solution[i])
         Game->>Game: mistakes += 1, correctStreak = 0
         Game->>Game: rawScore -= wrongPenalty (cho phép âm)
         Game->>Game: score = Math.max(0, rawScore)
-        Game->>Sound: playError()
+        Game->>Sound: playError() & vibrate('error')
         opt mistakes >= 3
             Game->>Game: stopTimer(), isPaused = true & khóa thao tác
             Game-->>UI: onThreeMistakes(state) -> Mở #modal-revive
@@ -47,6 +47,8 @@ sequenceDiagram
 ```
 
 - **Hoàn tác ghi chú lân cận & Bút chì nhanh (`A`):** Khi hoàn tác một nước điền đúng, hệ thống tự động khôi phục các ghi chú ứng viên từng bị `autoClearNotes` xóa ở toàn bộ các ô lân cận theo `TopologyConfig` (mặc định cùng hàng, cột và khối `3x3`, với điều kiện ô lân cận còn trống và không xung đột). Thao tác bật / tắt *Bút chì nhanh (`A`)* cũng ghi mốc hoàn tác gọn (tối đa `5` mốc) để tránh mất ghi chú thủ công mà vẫn giữ nguyên trần tốc độ `x1.50` cho toàn trận đấu.
+
+- **Tối ưu hiệu năng `60 FPS` khi tương tác:** Thao tác chỉ chọn ô trên bàn cờ không ghi `localStorage` thừa; `UIBoard` áp dụng kết xuất diffing gia tăng theo từng ô và phản hồi chạm `pointerdown` tức thì, kết hợp bộ đệm RAM cài đặt trong `Storage` cùng phản hồi rung `Sound.vibrate()` độc lập với công tắc tắt âm trên Android.
 
 - **Tự động tạm dừng & lưu an toàn khi chuyển tab:** Khi tab trình duyệt bị ẩn (`visibilitychange`), ván đấu thật đang chạy tự động tạm dừng đồng hồ và lưu ngay vào bộ nhớ cục bộ (giữ nguyên trạng thái tạm dừng khi người chơi quay lại). Các sự kiện rời trang (`beforeunload` / `pagehide`) chỉ thực hiện lưu tiến độ mà không hủy trạng thái trận đấu trong bộ nhớ RAM.
 

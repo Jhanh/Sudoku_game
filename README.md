@@ -30,11 +30,13 @@
 
 - **Tiến trình dài hạn & Thử thách hàng ngày ngoại tuyến:** Gồm `9` cấp bậc danh hiệu, `59` mốc Thành tựu lũy tiến và lịch **Thử thách hàng ngày** hoạt động hoàn toàn ngoại tuyến với độ khó thích ứng theo trình độ cùng `5` hình thái cúp tháng theo mùa.
 
-- **Trải nghiệm mượt mà trên đa thiết bị (PC, Laptop, Máy tính bảng & Điện thoại):** Tự động thích ứng bố cục theo từng màn hình - gọn gàng trên cửa sổ trình duyệt máy tính (kể cả khi không bật toàn màn hình `F11`), thoáng rộng trên máy tính bảng và tối ưu thao tác một tay trên điện thoại (thanh trạng thái `2` hàng gọn nhẹ, `1` hàng `6` công cụ và `1` hàng phím số `1 - 9` thân thiện cảm ứng).
+- **Trải nghiệm mượt mà `60 FPS` trên đa thiết bị (PC, Laptop, Máy tính bảng & Điện thoại):** Tự động thích ứng bố cục theo từng màn hình - gọn gàng trên cửa sổ trình duyệt máy tính (kể cả khi không bật toàn màn hình `F11`), thoáng rộng trên máy tính bảng và tối ưu mượt mà cho Android / iOS trên điện thoại (bề mặt sứ phẳng nhẹ mượt, phản hồi chạm tức thì, bàn cờ `96vw` thoáng rộng tự co gọn khi mở bảng Gợi ý, thanh tiêu đề `2` tầng gọn mắt với nút **Bỏ cuộc** đặt cạnh **In bàn cờ** trong màn hình Tạm dừng - trong khi PC giữ **Bỏ cuộc** trên thanh tiêu đề, công tắc **Tia chớp** tách riêng phía trên `5` nút công cụ rộng rãi, dãy phím số `1 - 9` phẳng và lưới Thành tựu `3` cột dễ quan sát).
+
+- **Âm thanh tối ưu loa di động & phản hồi rung:** Tổng hợp âm thanh thời gian thực bằng Web Audio API tự động thích ứng cho loa điện thoại, đi kèm tùy chọn **Mức âm lượng** `3` cấp (*Nhỏ / Vừa / To*) và **Phản hồi rung** độc lập trên Android trong Cài đặt di động (giữ nguyên Cài đặt máy tính gọn gàng); cả hai tùy chọn đều được lưu trọn vẹn trong tệp sao lưu `.json`.
 
 - **In bàn cờ ra giấy A4 & cài đặt như ứng dụng (PWA):** Nhấn `Ctrl + P` hoặc chọn **In bàn cờ** trong màn hình Tạm dừng để in bản A4 nền trắng tinh chỉ gồm đề gốc (tự ẩn ghi chú, tô sáng và nền tối). Khi truy cập đường dẫn web trên điện thoại hoặc Chrome / Edge máy tính, bạn có thể chọn **Thêm vào màn hình chính / Cài đặt ứng dụng** để mở toàn màn hình độc lập với biểu tượng lưới `3x3` và thanh trạng thái đồng bộ màu chủ đề.
 
-- **Công cụ tối ưu & giao diện *Serene Porcelain*:** Hướng dẫn tương tác khoét sáng kèm ván chơi thử trực tiếp cho người mới, chế độ **Tia chớp (`F`)** giữ cố định bố cục Numpad theo trí nhớ cơ bắp, **Bút chì nhanh (`A`)**, tùy chỉnh tự do `13` phím tắt trong Cài đặt trên máy tính, giao diện Sáng / Tối, song ngữ Việt / Anh, âm thanh tổng hợp thời gian thực bằng Web Audio API, sao lưu `.json` gọn nhẹ có chữ ký xác thực toàn vẹn - cùng nhiều bất ngờ ẩn giấu chờ người chơi tự khám phá.
+- **Công cụ tối ưu & giao diện *Serene Porcelain*:** Hướng dẫn tương tác khoét sáng kèm ván chơi thử trực tiếp cho người mới, chế độ **Tia chớp (`F`)** giữ cố định bố cục Numpad theo trí nhớ cơ bắp, **Bút chì nhanh (`A`)**, tùy chỉnh tự do `13` phím tắt trong Cài đặt trên máy tính, giao diện Sáng / Tối, song ngữ Việt / Anh (`413` khóa đối xứng), sao lưu `.json` gọn nhẹ có chữ ký xác thực toàn vẹn - cùng nhiều bất ngờ ẩn giấu chờ người chơi tự khám phá.
 
 ---
 
@@ -85,18 +87,18 @@ Sudoku_game/
 │   ├── gameplay.css                         # Lưới 9x9, thanh trạng thái, bảng công cụ và lớp phủ gợi ý
 │   ├── modals.css                           # Hộp thoại Cài đặt, phím tắt, sao lưu và xác nhận
 │   ├── profile.css                          # Sảnh Hồ sơ, thành tựu và thống kê cá nhân
-│   └── responsive.css                       # Bố cục thích ứng PC/Tablet/Mobile, tối ưu cảm ứng và in giấy A4
+│   └── responsive.css                       # Bố cục thích ứng PC/Tablet/Mobile 60 FPS, tối ưu cảm ứng và in giấy A4
 ├── js/
-│   ├── storage.js                           # Lưu trữ localStorage, mở khóa vĩnh viễn và sao lưu JSON ký toàn vẹn
+│   ├── storage.js                           # Lưu trữ localStorage (RAM cache cài đặt), mở khóa và sao lưu JSON ký toàn vẹn
 │   ├── icons.js                             # 101 biểu tượng SVG 24x24 chuẩn hóa (80 Lucide + 21 Tabler)
 │   ├── zodiac.js                            # Hệ thống chủ đề ẩn, hiệu ứng nền và đồng bộ màu theme-color
-│   ├── i18n.js                              # Hệ thống song ngữ Việt / Anh đối xứng (406 khóa)
+│   ├── i18n.js                              # Hệ thống song ngữ Việt / Anh đối xứng (413 khóa)
 │   ├── achievements.js                      # 16 nhóm với 59 mốc thành tựu lũy tiến
-│   ├── sound.js                             # Tổng hợp âm thanh thời gian thực qua Web Audio API
+│   ├── sound.js                             # Tổng hợp âm thanh Web Audio API (PC & loa di động) cùng phản hồi rung
 │   ├── sudoku-engine.js                     # TopologyConfig, sinh đề Hybrid, 25 kỹ thuật giải và gợi ý
 │   ├── game.js                              # Quản lý trạng thái trận đấu, tính điểm, combo, hoàn tác và luật chơi
-│   ├── ui-board.js                          # Hiển thị bàn cờ 9x9, biên vùng động, ghi chú và trình chiếu gợi ý
-│   ├── ui-controls.js                       # Bảng số Numpad, nút công cụ, trạng thái chế độ chơi và nút in A4
+│   ├── ui-board.js                          # Hiển thị bàn cờ 9x9 (diffing gia tăng, chạm tức thì), biên vùng động và gợi ý
+│   ├── ui-controls.js                       # Bảng số Numpad (chạm tức thì), nút công cụ, chế độ chơi và nút in A4
 │   ├── tutorial.js                          # Hướng dẫn tương tác khoét sáng thích ứng đa màn hình và ván thử
 │   ├── profile.js                           # Thống kê, danh hiệu, thành tựu và giao diện Hồ sơ
 │   ├── variants.js                          # Sảnh giới thiệu 4 biến thể Sudoku và hộp thoại tra cứu luật chơi

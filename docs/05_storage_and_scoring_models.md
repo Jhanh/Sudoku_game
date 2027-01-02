@@ -6,7 +6,7 @@ Tài liệu này mô tả lược đồ `10` khóa lưu trữ trong `localStorag
 
 ## 1. Lược đồ dữ liệu cốt lõi (`localStorage`)
 
-Toàn bộ dữ liệu lưu trên `10` khóa độc lập (`sudoku_current_game`, `sudoku_profile`, `sudoku_stats`, `sudoku_daily`, `sudoku_zodiac_easter`, `sudoku_achievements`, `sudoku_gameplay_settings` bao gồm `13` phím tắt tùy chỉnh, `sudoku_sound_enabled`, `sudoku_language`, `sudoku_theme`), kèm bộ nhớ RAM dự phòng và thông báo cảnh báo nhẹ một lần khi trình duyệt chặn hoặc đầy dung lượng `localStorage`.
+Toàn bộ dữ liệu lưu trên `10` khóa độc lập (`sudoku_current_game`, `sudoku_profile`, `sudoku_stats`, `sudoku_daily`, `sudoku_zodiac_easter`, `sudoku_achievements`, `sudoku_gameplay_settings` bao gồm `13` phím tắt tùy chỉnh, `mobileVolume` (`low/medium/high`, mặc định `medium`) và `hapticEnabled` (mặc định `true`), `sudoku_sound_enabled`, `sudoku_language`, `sudoku_theme`). Riêng `Storage.getSettings()` duy trì bộ đệm RAM `settingsCache` (trả về bản sao nông an toàn và tự đồng bộ khi lưu/nhập/đặt lại) để loại bỏ thao tác đọc JSON lặp lại trên từng nước đi, kết hợp bộ nhớ RAM dự phòng và thông báo cảnh báo nhẹ một lần khi trình duyệt chặn hoặc đầy dung lượng `localStorage`.
 
 ```mermaid
 erDiagram
@@ -144,6 +144,6 @@ flowchart LR
     class PKG,VAL,SYNC sys;
 ```
 
-- **Định dạng gọn & bảo vệ toàn vẹn (`v3.0`):** Tệp xuất gồm `5` trường (`app`, `version: "3.0"`, `exportedAt`, `checksum`, `payload`). Dữ liệu `10` khóa (kèm cấu hình `13` phím tắt tùy chỉnh) được nén thành chuỗi JSON `1` dòng, mã hóa bằng luồng XOR + Base64 chuẩn UTF-8 (che đáp án ván đang chơi dở và tối ưu dung lượng tệp) rồi ký bằng mã kiểm tra `checksum`.
+- **Định dạng gọn & bảo vệ toàn vẹn (`v3.0`):** Tệp xuất gồm `5` trường (`app`, `version: "3.0"`, `exportedAt`, `checksum`, `payload`). Dữ liệu `10` khóa (kèm cấu hình `13` phím tắt tùy chỉnh, mức âm lượng di động `mobileVolume` và tùy chọn rung `hapticEnabled`) được nén thành chuỗi JSON `1` dòng, mã hóa bằng luồng XOR + Base64 chuẩn UTF-8 (che đáp án ván đang chơi dở và tối ưu dung lượng tệp) rồi ký bằng mã kiểm tra `checksum`.
 
 - **Khôi phục an toàn & xác thực hai lớp:** Trước khi ghi đè dữ liệu, trò chơi giải phóng sạch ván đang mở trong RAM (`Game.destroy()`), xác thực nghiêm ngặt chữ ký `checksum` (từ chối tệp không hợp lệ hoặc bị chỉnh sửa) và chạy kiểm tra tính hợp lý dữ liệu (`won <= played`, `perfectWins <= won`, `currentStreak <= bestStreak <= won`, `spentBonusScore <= bonusScore`, cấu trúc lưới `81` ô hợp lệ, bảo toàn bản ghi Thử thách ngày đã thắng) trước khi đồng bộ giao diện.

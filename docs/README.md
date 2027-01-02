@@ -16,7 +16,7 @@ flowchart LR
     UI["1. Trình diễn & giao diện<br/>Bàn cờ 9x9, 4 sảnh, hộp thoại,<br/>8 tệp CSS (Responsive & A4), 101 icon SVG"]
     LOGIC["2. Logic & thuật toán lõi<br/>Game, TopologyConfig, K01-K25,<br/>sinh đề Hybrid, Thành tựu"]
     STATE["3. Điều phối & vòng đời<br/>Router SPA, phím tắt, in A4,<br/>khóa 3 lỗi & hộp thoại"]
-    INFRA["4. Dịch vụ nền & lưu trữ<br/>10 khóa LocalStorage, JSON,<br/>11 SFX Web Audio, I18n, PWA Manifest"]
+    INFRA["4. Dịch vụ nền & lưu trữ<br/>10 khóa LocalStorage (RAM cache), JSON,<br/>11 SFX Web Audio (PC/Mobile) & Rung, I18n (413), PWA"]
 
     UI -->|"Thao tác người chơi"| LOGIC
     LOGIC -->|"Callback cập nhật UI"| UI
@@ -56,6 +56,6 @@ Mỗi chủ đề được tách riêng thành một tài liệu gọn gàng v�
 
 - **Single Source of Truth:** Module `Game` (`js/game.js`) là nguồn sở hữu duy nhất của trạng thái ván đấu; các module giao diện chỉ lắng nghe callback để kết xuất lại DOM.
 
-- **Đa thiết bị & cài đặt như ứng dụng:** Giao diện thích ứng đầy đủ trên PC, Laptop, Máy tính bảng, Điện thoại và bản in giấy A4; hỗ trợ PWA Manifest (`manifest.json`) để cài đặt ra màn hình chính mà không dùng Service Worker nên mở trực tiếp `index.html` ngoại tuyến vẫn hoạt động trọn vẹn.
+- **Đa thiết bị `60 FPS` & cài đặt như ứng dụng:** Giao diện thích ứng đầy đủ trên PC, Laptop, Máy tính bảng, Điện thoại và bản in giấy A4; tối ưu bề mặt sứ phẳng, kết xuất bàn cờ gia tăng (`incremental diffing`), phản hồi chạm `pointerdown` tức thì, âm thanh tự thích ứng loa điện thoại (`3` mức âm lượng) cùng phản hồi rung Android; hỗ trợ PWA Manifest (`manifest.json`) để cài đặt ra màn hình chính mà không dùng Service Worker nên mở trực tiếp `index.html` ngoại tuyến vẫn hoạt động trọn vẹn.
 
-- **Lưu trữ bản địa an toàn:** Mọi tiến trình được ghi tự động vào `localStorage` kèm bộ đệm RAM dự phòng và hỗ trợ xuất/nhập tệp `.json` có kiểm định toàn vẹn.
+- **Lưu trữ bản địa an toàn:** Mọi tiến trình được ghi tự động vào `localStorage` kèm bộ đệm RAM cho cài đặt (`settingsCache`) lẫn dự phòng lưu trữ, tránh đọc/ghi lặp không cần thiết và hỗ trợ xuất/nhập tệp `.json` có kiểm định toàn vẹn.
