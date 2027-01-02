@@ -1864,6 +1864,7 @@ const App = (() => {
     if (shortcutsModal && !shortcutsModal.classList.contains('hidden')) {
       _renderShortcutsModal();
     }
+    _syncMobileAudioSettingsUI();
     _syncShortcutTooltips();
   }
 
@@ -1932,6 +1933,65 @@ const App = (() => {
   }
 
 
+  /* ---- Mobile Audio Volume & Haptic Settings Sync ---- */
+  function _syncMobileVolumeControl(vol) {
+    const control = document.getElementById('control-mobile-volume');
+    if (!control) return;
+    const normalized = (vol === 'low' || vol === 'medium' || vol === 'high') ? vol : 'medium';
+    const btns = control.querySelectorAll('.seg-btn');
+    let activeIdx = 1;
+    btns.forEach((btn, idx) => {
+      const isActive = btn.dataset.volume === normalized;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      if (isActive) activeIdx = idx;
+    });
+    control.dataset.activeIndex = String(activeIdx);
+  }
+
+  function _syncMobileAudioSettingsUI() {
+    const isMuted = (typeof Sound !== 'undefined' && typeof Sound.isMuted === 'function')
+      ? Sound.isMuted()
+      : false;
+    const volRow = document.getElementById('setting-row-mobile-volume');
+    if (volRow) {
+      volRow.classList.toggle('is-disabled', isMuted);
+    }
+
+    const curSettings = (typeof Storage !== 'undefined' && typeof Storage.getSettings === 'function')
+      ? Storage.getSettings()
+      : {};
+    const curVol = curSettings.mobileVolume ||
+      ((typeof Sound !== 'undefined' && typeof Sound.getMobileVolume === 'function') ? Sound.getMobileVolume() : 'medium');
+    _syncMobileVolumeControl(curVol);
+
+    const hapticRow = document.getElementById('setting-row-haptic');
+    const hapticSupported = (typeof Sound !== 'undefined' && typeof Sound.isHapticSupported === 'function')
+      ? Sound.isHapticSupported()
+      : false;
+    if (hapticRow) {
+      hapticRow.classList.toggle('hidden', !hapticSupported);
+    }
+
+    const hapticToggle = document.getElementById('setting-toggle-haptic');
+    if (hapticToggle) {
+      hapticToggle.checked = curSettings.hapticEnabled !== false;
+    }
+  }
+
+  /* ---- Shared In-Game Give Up Handler (Header on PC + Pause Overlay on Mobile) ---- */
+  async function _handleGiveUpClick() {
+    if (isInteractionLocked || isStartingGame || !Game.isActive()) return;
+    const st = Game.getState();
+    if (!st || st.isFinished || (st.mistakes || 0) >= 3) return;
+    const title = t('in_game_give_up_confirm_title', 'Bỏ cuộc');
+    const msg = t('in_game_give_up_confirm_msg', 'Ván này sẽ được tính là thua. Bạn có chắc chắn?');
+    const ok = await confirm(title, msg);
+    if (ok && Game.isActive()) {
+      Game.giveUp();
+    }
+  }
+
   /* ---- Settings Modal & Controls ---- */
   function initSettings() {
     // Current stored settings
@@ -1982,8 +2042,47 @@ const App = (() => {
       soundToggle.checked = !Sound.isMuted();
       soundToggle.addEventListener('change', () => {
         Sound.toggle();
+        _syncMobileAudioSettingsUI();
       });
     }
+
+    // 3b. Mobile speaker volume segmented control (Low / Medium / High)
+    const mobileVolBtns = document.querySelectorAll('#control-mobile-volume .seg-btn');
+    mobileVolBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const vol = btn.dataset.volume;
+        if (!vol) return;
+        _syncMobileVolumeControl(vol);
+        if (typeof Storage !== 'undefined' && typeof Storage.updateSetting === 'function') {
+          Storage.updateSetting('mobileVolume', vol);
+        }
+        if (typeof Sound !== 'undefined') {
+          if (typeof Sound.setMobileVolume === 'function') {
+            Sound.setMobileVolume(vol);
+          }
+          if (typeof Sound.isMuted === 'function' && !Sound.isMuted() && typeof Sound.playTap === 'function') {
+            Sound.playTap();
+          }
+        }
+      });
+    });
+
+    // 3c. Mobile haptic feedback toggle (independent of sound mute)
+    const hapticToggle = document.getElementById('setting-toggle-haptic');
+    if (hapticToggle) {
+      hapticToggle.checked = settings.hapticEnabled !== false;
+      hapticToggle.addEventListener('change', () => {
+        const enabled = hapticToggle.checked;
+        if (typeof Storage !== 'undefined' && typeof Storage.updateSetting === 'function') {
+          Storage.updateSetting('hapticEnabled', enabled);
+        }
+        if (enabled && typeof Sound !== 'undefined' && typeof Sound.vibrate === 'function') {
+          Sound.vibrate('tap');
+        }
+      });
+    }
+
+    _syncMobileAudioSettingsUI();
 
     // 4. Gameplay helper toggles
     const autoclearToggle = document.getElementById('setting-toggle-autoclear');
@@ -2058,6 +2157,7 @@ const App = (() => {
         if (sameNumToggle) sameNumToggle.checked = curSettings.highlightSame !== false;
         if (mistakesToggle) mistakesToggle.checked = curSettings.highlightMistakes !== false;
         if (fastfillToggle) fastfillToggle.checked = curSettings.fastFillDefault === true;
+        _syncMobileAudioSettingsUI();
         if (typeof Profile !== 'undefined' && Profile.render) Profile.render();
         openModal('modal-settings');
       });
@@ -2076,6 +2176,10 @@ const App = (() => {
             Game.destroy();
           }
           Storage.resetAllData();
+          if (typeof Sound !== 'undefined' && Sound.syncWithStorage) {
+            Sound.syncWithStorage();
+          }
+          _syncMobileAudioSettingsUI();
           if (typeof Zodiac !== 'undefined' && Zodiac.applyTheme) {
             Zodiac.applyTheme();
           }
@@ -2162,6 +2266,7 @@ const App = (() => {
                 Sound.syncWithStorage();
               }
               if (soundToggle) soundToggle.checked = Storage.isSoundEnabled();
+              _syncMobileAudioSettingsUI();
 
               // 4. Gameplay toggles & shortcuts sync
               const curSettings = Storage.getSettings();
@@ -2377,18 +2482,18 @@ const App = (() => {
       _goToLobby();
     });
 
-    // Give up in-game
-    document.getElementById('btn-give-up-header').addEventListener('click', async () => {
-      if (isInteractionLocked || isStartingGame || !Game.isActive()) return;
-      const st = Game.getState();
-      if (!st || st.isFinished || (st.mistakes || 0) >= 3) return;
-      const title = t('in_game_give_up_confirm_title', 'Bỏ cuộc');
-      const msg = t('in_game_give_up_confirm_msg', 'Ván này sẽ được tính là thua. Bạn có chắc chắn?');
-      const ok = await confirm(title, msg);
-      if (ok && Game.isActive()) {
-        Game.giveUp();
-      }
-    });
+    // Give up in-game (Header button on PC + Pause Overlay button on Mobile)
+    const giveUpHeaderBtn = document.getElementById('btn-give-up-header');
+    if (giveUpHeaderBtn) {
+      giveUpHeaderBtn.addEventListener('click', _handleGiveUpClick);
+    }
+    const giveUpPauseBtn = document.getElementById('btn-give-up-pause');
+    if (giveUpPauseBtn) {
+      giveUpPauseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        _handleGiveUpClick();
+      });
+    }
 
     // Confirm dialog buttons
     document.getElementById('btn-confirm-ok').addEventListener('click', () => {
@@ -2886,6 +2991,7 @@ const App = (() => {
 
     // Initialize sub-modules
     if (typeof Sound !== 'undefined' && Sound.init) Sound.init();
+    _syncMobileAudioSettingsUI();
     Tutorial.bindEvents();
     Profile.bindEvents();
     Variants.init();

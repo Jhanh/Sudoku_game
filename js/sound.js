@@ -1,17 +1,35 @@
 /* =========================================================
    sound.js - Serene Porcelain Web Audio API sound effects engine
    Zero external audio files, zero latency, 100% synthesized
-   11 balanced, warm, ear-friendly procedural SFX
+   11 balanced, warm, ear-friendly procedural SFX + Mobile Speaker
+   Boost Profile & Independent Haptic Feedback
    ========================================================= */
 const Sound = (() => {
   let ctx = null;
   let masterBus = null;
+  let preGain = null;
+  let compressor = null;
   let masterGain = null;
   let noiseBuffer = null;
   let isMuted = false;
   let initialized = false;
+  let mobileVolume = 'medium';
+  let lastAudioProfile = null;
 
   const MASTER_LEVEL = 0.78;
+  const MOBILE_VOLUME_LEVELS = Object.freeze({
+    low: 0.78,
+    medium: 1.35,
+    high: 1.85
+  });
+  const HAPTIC_PATTERNS = Object.freeze({
+    tap: 8,
+    note: 6,
+    correct: 12,
+    error: [20, 35, 20],
+    complete: [15, 25, 18],
+    win: [20, 40, 20, 40, 35]
+  });
 
   // Musical note frequency constants (Hz)
   const NOTE = {
@@ -19,8 +37,109 @@ const Sound = (() => {
     G4: 392.00, A4: 440.00, B4: 493.88,
     C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
     G5: 783.99, A5: 880.00, B5: 987.77,
-    C6: 1046.50, D6: 1174.66
+    C6: 1046.50, D6: 1174.66, E6: 1318.51, G6: 1567.98
   };
+
+  /* ---------- Mobile Profile, Volume & Haptic Helpers ---------- */
+  function isMobileAudioProfile() {
+    try {
+      return typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        Boolean(window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function _normalizeMobileVolume(level) {
+    return (level === 'low' || level === 'medium' || level === 'high') ? level : 'medium';
+  }
+
+  function _loadMobileVolumeFromStorage() {
+    try {
+      if (typeof Storage !== 'undefined' && typeof Storage.getSettings === 'function') {
+        const s = Storage.getSettings();
+        if (s && typeof s.mobileVolume === 'string') {
+          mobileVolume = _normalizeMobileVolume(s.mobileVolume);
+          return mobileVolume;
+        }
+      }
+    } catch (_) {}
+    mobileVolume = _normalizeMobileVolume(mobileVolume);
+    return mobileVolume;
+  }
+
+  function _syncAudioProfile(c) {
+    if (!c || !masterGain) return;
+    try {
+      const now = c.currentTime;
+      const mobile = isMobileAudioProfile();
+
+      if (compressor) {
+        if (mobile) {
+          compressor.threshold.setValueAtTime(-10, now);
+          compressor.knee.setValueAtTime(12, now);
+          compressor.ratio.setValueAtTime(6, now);
+          compressor.attack.setValueAtTime(0.003, now);
+          compressor.release.setValueAtTime(0.1, now);
+        } else {
+          compressor.threshold.setValueAtTime(-14, now);
+          compressor.knee.setValueAtTime(18, now);
+          compressor.ratio.setValueAtTime(4, now);
+          compressor.attack.setValueAtTime(0.005, now);
+          compressor.release.setValueAtTime(0.12, now);
+        }
+      }
+
+      if (preGain) {
+        const mobileDrive = MOBILE_VOLUME_LEVELS[mobileVolume] || MOBILE_VOLUME_LEVELS.medium;
+        preGain.gain.setValueAtTime(mobile ? (isMuted ? 0 : mobileDrive) : 1.0, now);
+      }
+
+      masterGain.gain.setValueAtTime(isMuted ? 0 : (mobile ? 1.0 : MASTER_LEVEL), now);
+      lastAudioProfile = mobile;
+    } catch (_) {}
+  }
+
+  function setMobileVolume(level) {
+    mobileVolume = _normalizeMobileVolume(level);
+    if (ctx) {
+      _syncAudioProfile(ctx);
+    }
+    return mobileVolume;
+  }
+
+  function getMobileVolume() {
+    return mobileVolume;
+  }
+
+  function isHapticSupported() {
+    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  }
+
+  function _isHapticEnabled() {
+    try {
+      if (typeof Storage !== 'undefined' && typeof Storage.getSettings === 'function') {
+        const s = Storage.getSettings();
+        if (s && s.hapticEnabled === false) return false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function vibrate(kind) {
+    if (!isHapticSupported()) return false;
+    if (!_isHapticEnabled()) return false;
+    if (typeof kind !== 'string' || !Object.prototype.hasOwnProperty.call(HAPTIC_PATTERNS, kind)) {
+      return false;
+    }
+    try {
+      navigator.vibrate(HAPTIC_PATTERNS[kind]);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /* ---------- AudioContext Initializer & Unlocker ---------- */
   function _getAudioContext() {
@@ -28,8 +147,11 @@ const Sound = (() => {
     if (ctx && ctx.state === 'closed') {
       ctx = null;
       masterBus = null;
+      preGain = null;
+      compressor = null;
       masterGain = null;
       noiseBuffer = null;
+      lastAudioProfile = null;
     }
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -39,33 +161,41 @@ const Sound = (() => {
         masterBus = ctx.createGain();
         masterBus.gain.setValueAtTime(1.0, ctx.currentTime);
 
+        preGain = ctx.createGain();
+        preGain.gain.setValueAtTime(1.0, ctx.currentTime);
+
         masterGain = ctx.createGain();
         masterGain.gain.setValueAtTime(isMuted ? 0 : MASTER_LEVEL, ctx.currentTime);
 
+        masterBus.connect(preGain);
+
         if (typeof ctx.createDynamicsCompressor === 'function') {
-          const compressor = ctx.createDynamicsCompressor();
-          compressor.threshold.setValueAtTime(-14, ctx.currentTime);
-          compressor.knee.setValueAtTime(18, ctx.currentTime);
-          compressor.ratio.setValueAtTime(4, ctx.currentTime);
-          compressor.attack.setValueAtTime(0.005, ctx.currentTime);
-          compressor.release.setValueAtTime(0.12, ctx.currentTime);
-          masterBus.connect(compressor);
+          compressor = ctx.createDynamicsCompressor();
+          preGain.connect(compressor);
           compressor.connect(masterGain);
         } else {
-          masterBus.connect(masterGain);
+          compressor = null;
+          preGain.connect(masterGain);
         }
 
         masterGain.connect(ctx.destination);
         noiseBuffer = null;
+        _syncAudioProfile(ctx);
       } catch (e) {
         ctx = null;
         masterBus = null;
+        preGain = null;
+        compressor = null;
         masterGain = null;
         noiseBuffer = null;
+        lastAudioProfile = null;
         return null;
       }
+    } else if (lastAudioProfile !== isMobileAudioProfile()) {
+      _syncAudioProfile(ctx);
     }
-    if (ctx && ctx.state === 'suspended') {
+
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       ctx.resume().catch(() => {});
     }
     return ctx;
@@ -91,7 +221,7 @@ const Sound = (() => {
 
   function _unlock() {
     const c = _getAudioContext();
-    if (c && c.state === 'suspended') {
+    if (c && (c.state === 'suspended' || c.state === 'interrupted')) {
       c.resume().catch(() => {});
     }
   }
@@ -159,6 +289,19 @@ const Sound = (() => {
       duration: 0.04,
       time: now
     });
+
+    if (isMobileAudioProfile()) {
+      _playWarmTone(c, {
+        type: 'sine',
+        freq: 1180,
+        endFreq: 820,
+        cutoff: 2200,
+        gain: 0.072,
+        attack: 0.002,
+        duration: 0.032,
+        time: now
+      });
+    }
   }
 
   /**
@@ -192,6 +335,27 @@ const Sound = (() => {
       duration: 0.065,
       time: now
     });
+
+    if (isMobileAudioProfile()) {
+      _playWarmTone(c, {
+        type: 'triangle',
+        freq: NOTE.A5,
+        cutoff: 2000,
+        gain: 0.068,
+        attack: 0.003,
+        duration: 0.085,
+        time: now
+      });
+      _playWarmTone(c, {
+        type: 'sine',
+        freq: NOTE.E6,
+        cutoff: 2200,
+        gain: 0.038,
+        attack: 0.002,
+        duration: 0.05,
+        time: now
+      });
+    }
   }
 
   /**
@@ -202,9 +366,12 @@ const Sound = (() => {
     const c = _getAudioContext();
     if (!c) return;
     const now = c.currentTime;
+    const mobile = isMobileAudioProfile();
 
     const notes = [NOTE.C5, NOTE.E5, NOTE.G5];
+    const mobileOvertones = [NOTE.C6, NOTE.E6, NOTE.G6];
     notes.forEach((freq, idx) => {
+      const t = now + idx * 0.065;
       _playWarmTone(c, {
         type: 'sine',
         freq,
@@ -212,8 +379,19 @@ const Sound = (() => {
         gain: 0.125,
         attack: 0.006,
         duration: 0.28,
-        time: now + idx * 0.065
+        time: t
       });
+      if (mobile) {
+        _playWarmTone(c, {
+          type: 'sine',
+          freq: mobileOvertones[idx],
+          cutoff: 2200,
+          gain: 0.055,
+          attack: 0.004,
+          duration: 0.12,
+          time: t
+        });
+      }
     });
   }
 
@@ -249,6 +427,30 @@ const Sound = (() => {
       duration: 0.145,
       time: now
     });
+
+    if (isMobileAudioProfile()) {
+      _playWarmTone(c, {
+        type: 'triangle',
+        freq: 920,
+        endFreq: 580,
+        cutoff: 1500,
+        endCutoff: 760,
+        gain: 0.095,
+        attack: 0.003,
+        duration: 0.085,
+        time: now
+      });
+      _playWarmTone(c, {
+        type: 'sine',
+        freq: 1240,
+        endFreq: 840,
+        cutoff: 1700,
+        gain: 0.045,
+        attack: 0.002,
+        duration: 0.045,
+        time: now
+      });
+    }
   }
 
   /**
@@ -296,6 +498,19 @@ const Sound = (() => {
         duration: 0.028,
         time: now
       });
+
+      if (isMobileAudioProfile()) {
+        _playWarmTone(c, {
+          type: 'sine',
+          freq: 1420,
+          endFreq: 980,
+          cutoff: 2200,
+          gain: 0.062,
+          attack: 0.002,
+          duration: 0.026,
+          time: now
+        });
+      }
     } catch (_) {}
   }
 
@@ -319,6 +534,20 @@ const Sound = (() => {
       duration: 0.1,
       time: now
     });
+
+    if (isMobileAudioProfile()) {
+      _playWarmTone(c, {
+        type: 'triangle',
+        freq: 1120,
+        endFreq: 800,
+        cutoff: 1800,
+        endCutoff: 950,
+        gain: 0.068,
+        attack: 0.003,
+        duration: 0.075,
+        time: now
+      });
+    }
   }
 
   /**
@@ -329,9 +558,12 @@ const Sound = (() => {
     const c = _getAudioContext();
     if (!c) return;
     const now = c.currentTime;
+    const mobile = isMobileAudioProfile();
 
     const chimes = [NOTE.E5, NOTE.G5, NOTE.B5];
+    const mobileOvertones = [NOTE.E6, NOTE.G6, 1760];
     chimes.forEach((freq, idx) => {
+      const t = now + idx * 0.06;
       _playWarmTone(c, {
         type: 'sine',
         freq,
@@ -339,8 +571,19 @@ const Sound = (() => {
         gain: 0.12,
         attack: 0.008,
         duration: 0.32,
-        time: now + idx * 0.06
+        time: t
       });
+      if (mobile) {
+        _playWarmTone(c, {
+          type: 'sine',
+          freq: mobileOvertones[idx],
+          cutoff: 2200,
+          gain: 0.048,
+          attack: 0.005,
+          duration: 0.14,
+          time: t
+        });
+      }
     });
   }
 
@@ -485,6 +728,8 @@ const Sound = (() => {
     });
     const st = document.getElementById('setting-toggle-sound');
     if (st) st.checked = !isMuted;
+    const volRow = document.getElementById('setting-row-mobile-volume');
+    if (volRow) volRow.classList.toggle('is-disabled', isMuted);
   }
 
   function toggle() {
@@ -492,8 +737,8 @@ const Sound = (() => {
     if (typeof Storage !== 'undefined' && Storage.setSoundEnabled) {
       Storage.setSoundEnabled(!isMuted);
     }
-    if (masterGain && ctx) {
-      masterGain.gain.setValueAtTime(isMuted ? 0 : MASTER_LEVEL, ctx.currentTime);
+    if (ctx) {
+      _syncAudioProfile(ctx);
     }
     updateToggleButtons();
 
@@ -514,8 +759,9 @@ const Sound = (() => {
     if (typeof Storage !== 'undefined' && Storage.isSoundEnabled) {
       isMuted = !Storage.isSoundEnabled();
     }
-    if (masterGain && ctx) {
-      masterGain.gain.setValueAtTime(isMuted ? 0 : MASTER_LEVEL, ctx.currentTime);
+    _loadMobileVolumeFromStorage();
+    if (ctx) {
+      _syncAudioProfile(ctx);
     }
     updateToggleButtons();
   }
@@ -529,20 +775,25 @@ const Sound = (() => {
     } else {
       isMuted = false;
     }
+    _loadMobileVolumeFromStorage();
 
     if (typeof window.addEventListener === 'function') {
       const unlockHandler = () => {
+        if (isMuted && !ctx) return;
+        if (ctx && ctx.state === 'running') return;
         _unlock();
-        if (typeof window.removeEventListener === 'function') {
-          window.removeEventListener('pointerdown', unlockHandler);
-          window.removeEventListener('keydown', unlockHandler);
-        }
       };
       window.addEventListener('pointerdown', unlockHandler, { passive: true });
+      window.addEventListener('touchstart', unlockHandler, { passive: true });
       window.addEventListener('keydown', unlockHandler, { passive: true });
     }
 
     if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !isMuted && ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+          ctx.resume().catch(() => {});
+        }
+      });
       document.addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-sound-toggle');
         if (btn) {
@@ -556,12 +807,19 @@ const Sound = (() => {
     updateToggleButtons();
   }
 
+  _loadMobileVolumeFromStorage();
+
   return {
     init,
     toggle,
     syncWithStorage,
     isMuted: () => isMuted,
     updateUI: updateToggleButtons,
+    setMobileVolume,
+    getMobileVolume,
+    isMobileAudioProfile,
+    isHapticSupported,
+    vibrate,
     playTap,
     playCorrect,
     playDigitComplete,
