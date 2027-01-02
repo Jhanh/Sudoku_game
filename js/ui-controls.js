@@ -2,9 +2,22 @@
    ui-controls.js - Info bar, tools, numpad rendering
    ========================================================= */
 const UIControls = (() => {
+  const TOUCH_CLICK_GUARD_MS = 450;
   let toolsBound = false;
   let lastRenderedStreak = 0;
+  let lastNumpadTouchTime = 0;
   let comboTimer = null;
+
+  function _vibrate(kind) {
+    if (typeof Sound !== 'undefined' && typeof Sound.vibrate === 'function') {
+      Sound.vibrate(kind);
+    }
+  }
+
+  function _stampNumpadTouchEnd(e) {
+    if (!e || e.pointerType !== 'touch' || e.isPrimary === false) return;
+    lastNumpadTouchTime = Date.now();
+  }
 
   const FALLBACK_KEYBINDINGS = {
     moveUp: 'ArrowUp',
@@ -107,6 +120,7 @@ const UIControls = (() => {
   }
 
   function init() {
+    lastNumpadTouchTime = 0;
     _buildNumpad();
     if (!toolsBound) {
       _bindTools();
@@ -146,7 +160,7 @@ const UIControls = (() => {
       btn.appendChild(digit);
       btn.appendChild(remaining);
 
-      btn.addEventListener('click', () => {
+      const handleNumKey = () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
         if (st.fastFillMode) {
@@ -154,6 +168,20 @@ const UIControls = (() => {
         } else {
           Game.placeNumber(n);
         }
+      };
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (!e || e.pointerType !== 'touch' || e.isPrimary === false) return;
+        lastNumpadTouchTime = Date.now();
+        handleNumKey();
+      });
+      btn.addEventListener('pointerup', _stampNumpadTouchEnd);
+      btn.addEventListener('pointercancel', _stampNumpadTouchEnd);
+
+      btn.addEventListener('click', (e) => {
+        if (e && e.pointerType === 'touch') return;
+        if (Date.now() - lastNumpadTouchTime < TOUCH_CLICK_GUARD_MS && (!e || e.pointerType !== 'mouse')) return;
+        handleNumKey();
       });
       pad.appendChild(btn);
     }
@@ -166,6 +194,7 @@ const UIControls = (() => {
       undoBtn.addEventListener('click', () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        _vibrate('tap');
         if (typeof App !== 'undefined' && typeof App.handleUndo === 'function') {
           App.handleUndo();
         } else {
@@ -179,6 +208,7 @@ const UIControls = (() => {
       eraseBtn.addEventListener('click', () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        _vibrate('tap');
         Game.erase();
       });
     }
@@ -188,6 +218,7 @@ const UIControls = (() => {
       fastFillBtn.addEventListener('click', () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        _vibrate('tap');
         Game.toggleFastFill();
       });
     }
@@ -197,6 +228,7 @@ const UIControls = (() => {
       notesBtn.addEventListener('click', () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        _vibrate('tap');
         Game.toggleNotes();
       });
     }
@@ -206,6 +238,7 @@ const UIControls = (() => {
       autoNotesBtn.addEventListener('click', () => {
         const st = Game.getState();
         if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
+        _vibrate('tap');
         if (typeof App !== 'undefined' && typeof App.handleToggleAutoNotes === 'function') {
           App.handleToggleAutoNotes();
         } else {
@@ -218,7 +251,7 @@ const UIControls = (() => {
     if (hintPrevBtn) {
       hintPrevBtn.addEventListener('click', () => {
         if (typeof Game !== 'undefined' && typeof Game.prevHintStep === 'function') {
-          Game.prevHintStep();
+          if (Game.prevHintStep()) _vibrate('tap');
         }
       });
     }
@@ -227,7 +260,7 @@ const UIControls = (() => {
     if (hintNextBtn) {
       hintNextBtn.addEventListener('click', () => {
         if (typeof Game !== 'undefined' && typeof Game.nextHintStep === 'function') {
-          Game.nextHintStep();
+          if (Game.nextHintStep()) _vibrate('tap');
         }
       });
     }
@@ -235,6 +268,7 @@ const UIControls = (() => {
     const closeBannerBtn = document.getElementById('btn-close-hint-banner');
     if (closeBannerBtn) {
       closeBannerBtn.addEventListener('click', () => {
+        _vibrate('tap');
         if (typeof Game !== 'undefined' && typeof Game.clearHintOverlay === 'function') {
           Game.clearHintOverlay();
         } else {
@@ -259,7 +293,9 @@ const UIControls = (() => {
         if (!st || st.isFinished || st.isPaused || (st.mistakes || 0) >= 3) return;
         if (st.hints > 0) {
           Game.useHint();
+          if (!st.isFinished) _vibrate('tap');
         } else if (typeof App !== 'undefined' && typeof App.showBuyHintModal === 'function') {
+          _vibrate('tap');
           App.showBuyHintModal();
         }
       });

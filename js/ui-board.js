@@ -4,14 +4,37 @@
 const UIBoard = (() => {
   const boardEl = () => document.getElementById('sudoku-board');
   const pauseEl = () => document.getElementById('pause-overlay');
+  const TOUCH_CLICK_GUARD_MS = 450;
   let cells = [];
   let lastConflictId = 0;
+  let prevIsPaused = null;
+  let lastTouchTime = 0;
   let introTimer = null;
 
   function _clearIntroTimer() {
     if (introTimer) {
       clearTimeout(introTimer);
       introTimer = null;
+    }
+  }
+
+  function _stampTouchEnd(e) {
+    if (!e || e.pointerType !== 'touch' || e.isPrimary === false) return;
+    lastTouchTime = Date.now();
+  }
+
+  function resetRenderCache() {
+    prevIsPaused = null;
+    for (let i = 0; i < cells.length; i++) {
+      const rec = cells[i];
+      if (!rec) continue;
+      rec.prevClass = null;
+      rec.prevVal = null;
+      rec.prevMode = null;
+      rec.prevNotesSig = null;
+      rec.prevConflictId = null;
+      rec.prevBorderKey = null;
+      if (rec.prevNoteStates) rec.prevNoteStates.fill(-1);
     }
   }
 
@@ -22,23 +45,25 @@ const UIBoard = (() => {
     return null;
   }
 
-  function _applyRegionBorders(cell, r, c, topology) {
+  function _getRegionBorderKey(r, c, topology) {
     const size = (topology && topology.size) || 9;
     const regionMap = topology && topology.regionMap;
+    let right = false;
+    let bottom = false;
     if (regionMap && typeof regionMap.length === 'number' && regionMap.length >= size * size) {
       const idx = r * size + c;
       const reg = regionMap[idx];
-      if (c < size - 1 && regionMap[idx + 1] !== reg) {
-        cell.classList.add('box-right');
-      }
-      if (r < size - 1 && regionMap[idx + size] !== reg) {
-        cell.classList.add('box-bottom');
-      }
-      return;
+      right = c < size - 1 && regionMap[idx + 1] !== reg;
+      bottom = r < size - 1 && regionMap[idx + size] !== reg;
+    } else {
+      // Safe fallback when SudokuEngine is unavailable
+      right = (c === 2 || c === 5);
+      bottom = (r === 2 || r === 5);
     }
-    // Safe fallback when SudokuEngine is unavailable
-    if (c === 2 || c === 5) cell.classList.add('box-right');
-    if (r === 2 || r === 5) cell.classList.add('box-bottom');
+    if (right && bottom) return ' box-right box-bottom';
+    if (right) return ' box-right';
+    if (bottom) return ' box-bottom';
+    return '';
   }
 
   function init() {
@@ -48,6 +73,8 @@ const UIBoard = (() => {
     board.innerHTML = '';
     cells = [];
     lastConflictId = 0;
+    prevIsPaused = null;
+    lastTouchTime = 0;
 
     const initState = (typeof Game !== 'undefined' && typeof Game.getState === 'function') ? Game.getState() : null;
     const topology = _getTopology(initState);
@@ -55,12 +82,10 @@ const UIBoard = (() => {
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const cell = document.createElement('div');
-        cell.className = 'cell';
+        const borderKey = _getRegionBorderKey(r, c, topology);
+        cell.className = 'cell' + borderKey;
         cell.dataset.row = r;
         cell.dataset.col = c;
-
-        // Dynamic region border classes from TopologyConfig.regionMap
-        _applyRegionBorders(cell, r, c, topology);
 
         // Value
         const valSpan = document.createElement('span');
@@ -80,15 +105,44 @@ const UIBoard = (() => {
         }
         cell.appendChild(notesDiv);
 
-        cell.addEventListener('click', () => {
+        const handleCellSelect = () => {
           const st = Game.getState();
           if (!st || st.isPaused || st.isFinished || (st.mistakes || 0) >= 3) return;
           Game.selectCell(r, c);
+        };
+
+        cell.addEventListener('pointerdown', (e) => {
+          if (!e || e.pointerType !== 'touch' || e.isPrimary === false) return;
+          lastTouchTime = Date.now();
+          handleCellSelect();
         });
+        cell.addEventListener('pointerup', _stampTouchEnd);
+        cell.addEventListener('pointercancel', _stampTouchEnd);
+
+        cell.addEventListener('click', (e) => {
+          if (e && e.pointerType === 'touch') return;
+          if (Date.now() - lastTouchTime < TOUCH_CLICK_GUARD_MS && (!e || e.pointerType !== 'mouse')) return;
+          handleCellSelect();
+        });
+
         board.appendChild(cell);
-        cells.push({ el: cell, valSpan, notesDiv, noteSpansArr });
+        cells.push({
+          el: cell,
+          valSpan,
+          notesDiv,
+          noteSpansArr,
+          prevClass: null,
+          prevVal: null,
+          prevMode: null,
+          prevNotesSig: null,
+          prevConflictId: null,
+          prevBorderKey: null,
+          prevNoteStates: new Int8Array(9).fill(-1)
+        });
       }
     }
+
+    resetRenderCache();
 
     if (topology && topology.renderHooks && typeof topology.renderHooks === 'object' && typeof topology.renderHooks.onInit === 'function') {
       topology.renderHooks.onInit({ boardEl: board, cells, topology });
@@ -252,6 +306,14 @@ const UIBoard = (() => {
     const activeOverlay = (!isPaused && state.hintOverlay) ? _buildHintOverlayMaps(state.hintOverlay) : null;
     const topology = _getTopology(state);
 
+    const curConflictId = (state.conflictCells && state.conflictId) ? state.conflictId : 0;
+    const isNewConflict = Boolean(curConflictId && curConflictId !== lastConflictId);
+    const conflictSet = (state.conflictCells && state.conflictCells.length > 0) ? new Set(state.conflictCells) : null;
+
+    if ((prevIsPaused !== null && prevIsPaused !== isPaused) || isNewConflict) {
+      resetRenderCache();
+    }
+
     // Cache settings once per render call instead of inside the 81-cell loop
     const settings = (typeof Storage !== 'undefined' && Storage.getSettings) ? Storage.getSettings() : {};
 
@@ -271,57 +333,58 @@ const UIBoard = (() => {
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         const i = r * 9 + c;
-        const { el: cell, valSpan, notesDiv, noteSpansArr } = cells[i];
+        const cellRec = cells[i];
+        const { el: cell, valSpan, notesDiv, noteSpansArr, prevNoteStates } = cellRec;
         const val = current[i];
         const isGiven = given[i];
         const isCorrect = val === solution[i];
         const key = `${r},${c}`;
         const cellNotes = notes[key] || [];
 
-        // Reset classes and apply dynamic region borders from TopologyConfig.regionMap
-        cell.className = 'cell';
-        _applyRegionBorders(cell, r, c, topology);
+        // Build target className string in memory before touching DOM
+        const borderKey = _getRegionBorderKey(r, c, topology);
+        let baseClass = 'cell' + borderKey;
 
         // Highlight logic (only when not paused and no Smart Hint overlay is active)
         if (!isPaused && !activeOverlay && (selIdx >= 0 || (state.fastFillMode && state.fastFillDigit))) {
           if (selIdx >= 0) {
             if (i === selIdx) {
-              cell.classList.add('selected');
+              baseClass += ' selected';
             } else if (useEnginePeers) {
               if (SudokuEngine.arePeers(selIdx, i, topology)) {
-                cell.classList.add('highlighted');
+                baseClass += ' highlighted';
               }
             } else if (selectedPeerSet) {
               if (selectedPeerSet.has(i)) {
-                cell.classList.add('highlighted');
+                baseClass += ' highlighted';
               }
             } else {
               const inRow = r === selRow;
               const inCol = c === selCol;
               const inBox = Math.floor(r / 3) === Math.floor(selRow / 3) && Math.floor(c / 3) === Math.floor(selCol / 3);
               if (inRow || inCol || inBox) {
-                cell.classList.add('highlighted');
+                baseClass += ' highlighted';
               }
             }
           }
 
           // Same number highlight (uses fast-fill digit if active, else selected cell's number)
           if (settings.highlightSame !== false && targetNum !== 0 && val === targetNum && i !== selIdx) {
-            cell.classList.add('same-number');
+            baseClass += ' same-number';
           }
         }
 
         // Given vs user
         if (isGiven) {
-          cell.classList.add('given');
+          baseClass += ' given';
         } else if (val !== 0) {
-          cell.classList.add('user');
-          if (!isCorrect && settings.highlightMistakes !== false) cell.classList.add('error');
+          baseClass += ' user';
+          if (!isCorrect && settings.highlightMistakes !== false) baseClass += ' error';
         }
 
         // Hint flash
         if (hintedCell && hintedCell.row === r && hintedCell.col === c) {
-          cell.classList.add('hint-flash');
+          baseClass += ' hint-flash';
         }
 
         // Smart Hint Type 2 overlay classes (single active step; cleared automatically when overlay is null or paused)
@@ -340,28 +403,25 @@ const UIBoard = (() => {
           patDigitSet = activeOverlay.patternDigitsByCell.get(i) || null;
 
           if (isTarget) {
-            cell.classList.add('hint-target');
-            if (activeOverlay.isFinalStep) {
-              cell.classList.add('hint-target-final');
-            }
+            baseClass += activeOverlay.isFinalStep ? ' hint-target hint-target-final' : ' hint-target';
           }
           if (inPrimary) {
-            cell.classList.add('hint-pattern');
+            baseClass += ' hint-pattern';
           } else if (inSecondary) {
-            cell.classList.add('hint-pattern-secondary');
+            baseClass += ' hint-pattern-secondary';
           }
           if (inPivot) {
-            cell.classList.add('hint-pivot');
+            baseClass += ' hint-pivot';
           }
           if (inColorA) {
-            cell.classList.add('hint-color-a');
+            baseClass += ' hint-color-a';
           } else if (inColorB) {
-            cell.classList.add('hint-color-b');
+            baseClass += ' hint-color-b';
           }
 
           const hasElim = Boolean(elimSet && elimSet.size > 0);
           if (!isTarget && !inPrimary && !inSecondary && !inPivot && !inColorA && !inColorB && !hasElim) {
-            cell.classList.add('hint-dimmed');
+            baseClass += ' hint-dimmed';
           }
 
           const overlayCands = (activeOverlay.displayCandidates && Array.isArray(activeOverlay.displayCandidates[i]))
@@ -382,56 +442,134 @@ const UIBoard = (() => {
         }
 
         // Conflict flash (manual note collision with existing placed numbers)
-        if (state.conflictCells && state.conflictCells.includes(i)) {
-          const isNewConflict = Boolean(state.conflictId && state.conflictId !== lastConflictId);
-          if (isNewConflict) {
-            void cell.offsetWidth;
-          }
-          cell.classList.add('conflict-flash');
+        const isConflictCell = Boolean(conflictSet && conflictSet.has(i));
+        const nextClass = isConflictCell ? (baseClass + ' conflict-flash') : baseClass;
+        const cellConflictId = isConflictCell ? curConflictId : 0;
+
+        if (isConflictCell && isNewConflict) {
+          cell.className = baseClass;
+          void cell.offsetWidth;
+          cell.className = nextClass;
+          cellRec.prevClass = nextClass;
+          cellRec.prevBorderKey = borderKey;
+          cellRec.prevConflictId = cellConflictId;
+        } else if (
+          cellRec.prevClass !== nextClass ||
+          cellRec.prevBorderKey !== borderKey ||
+          cellRec.prevConflictId !== cellConflictId
+        ) {
+          cell.className = nextClass;
+          cellRec.prevClass = nextClass;
+          cellRec.prevBorderKey = borderKey;
+          cellRec.prevConflictId = cellConflictId;
         }
 
-        // Render value or notes using cached elements (never mutates state.notes)
+        // Render value or notes using per-cell diffing (never mutates state.notes)
         if (isPaused) {
-          valSpan.textContent = '';
-          notesDiv.style.display = 'none';
+          if (cellRec.prevMode !== 'paused' || valSpan.textContent !== '') {
+            valSpan.textContent = '';
+            valSpan.style.display = '';
+            notesDiv.style.display = 'none';
+            cellRec.prevMode = 'paused';
+            cellRec.prevVal = '';
+            cellRec.prevNotesSig = '';
+          }
         } else if (val !== 0) {
-          valSpan.textContent = val;
-          valSpan.style.display = '';
-          notesDiv.style.display = 'none';
+          if (cellRec.prevMode !== 'value') {
+            valSpan.textContent = String(val);
+            valSpan.style.display = '';
+            notesDiv.style.display = 'none';
+            cellRec.prevMode = 'value';
+            cellRec.prevVal = val;
+            cellRec.prevNotesSig = '';
+          } else if (cellRec.prevVal !== val) {
+            valSpan.textContent = String(val);
+            cellRec.prevVal = val;
+          }
         } else if (cellNotes.length > 0 || (displayUnion && displayUnion.size > 0)) {
-          valSpan.style.display = 'none';
-          notesDiv.style.display = '';
-          for (let ni = 0; ni < 9; ni++) {
-            const ns = noteSpansArr[ni];
-            const n = ni + 1;
-            const hasDigit = displayUnion ? displayUnion.has(n) : cellNotes.includes(n);
-            ns.classList.remove('note-highlighted', 'note-eliminated', 'note-pattern');
-            if (hasDigit) {
-              ns.textContent = n;
-              ns.classList.remove('empty');
-              if (!activeOverlay && targetNum && n === targetNum) {
-                ns.classList.add('note-highlighted');
-              }
-              if (elimSet && elimSet.has(n)) {
-                ns.classList.add('note-eliminated');
-              } else if (patDigitSet && patDigitSet.has(n)) {
-                ns.classList.add('note-pattern');
-              }
-            } else {
-              ns.textContent = '';
-              ns.classList.add('empty');
+          let presentMask = 0;
+          if (displayUnion) {
+            displayUnion.forEach(d => {
+              if (d >= 1 && d <= 9) presentMask |= (1 << d);
+            });
+          } else {
+            for (let k = 0; k < cellNotes.length; k++) {
+              const d = cellNotes[k];
+              if (d >= 1 && d <= 9) presentMask |= (1 << d);
             }
           }
-        } else {
+
+          const hlMask = (!activeOverlay && targetNum && (presentMask & (1 << targetNum)))
+            ? (1 << targetNum)
+            : 0;
+
+          let elimMask = 0;
+          if (elimSet) {
+            elimSet.forEach(d => {
+              if (d >= 1 && d <= 9 && (presentMask & (1 << d))) elimMask |= (1 << d);
+            });
+          }
+
+          let patMask = 0;
+          if (patDigitSet) {
+            patDigitSet.forEach(d => {
+              if (d >= 1 && d <= 9 && (presentMask & (1 << d)) && !(elimMask & (1 << d))) {
+                patMask |= (1 << d);
+              }
+            });
+          }
+
+          const notesSig = `${presentMask}|${hlMask}|${elimMask}|${patMask}`;
+          if (cellRec.prevMode !== 'notes') {
+            valSpan.style.display = 'none';
+            notesDiv.style.display = '';
+            cellRec.prevMode = 'notes';
+            cellRec.prevVal = 0;
+          }
+
+          if (cellRec.prevNotesSig !== notesSig) {
+            for (let ni = 0; ni < 9; ni++) {
+              const n = ni + 1;
+              const bit = 1 << n;
+              let stCode = 0;
+              if (presentMask & bit) {
+                stCode = 1;
+                if (hlMask & bit) stCode |= 2;
+                if (elimMask & bit) stCode |= 4;
+                else if (patMask & bit) stCode |= 8;
+              }
+              if (prevNoteStates[ni] !== stCode) {
+                const ns = noteSpansArr[ni];
+                if (stCode === 0) {
+                  ns.textContent = '';
+                  ns.className = 'note empty';
+                } else {
+                  ns.textContent = String(n);
+                  let nCls = 'note';
+                  if (stCode & 2) nCls += ' note-highlighted';
+                  if (stCode & 4) nCls += ' note-eliminated';
+                  else if (stCode & 8) nCls += ' note-pattern';
+                  ns.className = nCls;
+                }
+                prevNoteStates[ni] = stCode;
+              }
+            }
+            cellRec.prevNotesSig = notesSig;
+          }
+        } else if (cellRec.prevMode !== 'empty') {
           valSpan.textContent = '';
           valSpan.style.display = '';
           notesDiv.style.display = 'none';
+          cellRec.prevMode = 'empty';
+          cellRec.prevVal = 0;
+          cellRec.prevNotesSig = '';
         }
       }
     }
 
-    if (state.conflictCells && state.conflictId) {
-      lastConflictId = state.conflictId;
+    prevIsPaused = isPaused;
+    if (curConflictId) {
+      lastConflictId = curConflictId;
     } else if (!state.conflictCells) {
       lastConflictId = 0;
     }
@@ -463,11 +601,15 @@ const UIBoard = (() => {
     const board = boardEl();
     if (board) board.innerHTML = '';
     cells = [];
+    lastConflictId = 0;
+    prevIsPaused = null;
+    lastTouchTime = 0;
   }
 
   /* ---- intro wave animation (circular ripple on digits only) ---- */
   function playIntroAnimation(state, onComplete) {
     _clearIntroTimer();
+    resetRenderCache();
     if (!state || !state.given) {
       if (typeof onComplete === 'function') onComplete();
       return;
@@ -503,6 +645,20 @@ const UIBoard = (() => {
     }, 950);
   }
 
-  return { init, render, playIntroAnimation, destroy };
+  // Keep diff cache clean around print-from-pause transitions
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('beforeprint', resetRenderCache);
+    window.addEventListener('afterprint', resetRenderCache);
+    if (typeof window.matchMedia === 'function') {
+      try {
+        const printMql = window.matchMedia('print');
+        if (printMql && typeof printMql.addEventListener === 'function') {
+          printMql.addEventListener('change', resetRenderCache);
+        }
+      } catch (_) {}
+    }
+  }
+
+  return { init, render, resetRenderCache, playIntroAnimation, destroy };
 })();
 

@@ -32,6 +32,12 @@ const Game = (() => {
     state.hintedCell = null;
   }
 
+  function _vibrate(kind) {
+    if (typeof Sound !== 'undefined' && typeof Sound.vibrate === 'function') {
+      Sound.vibrate(kind);
+    }
+  }
+
   const DIFF_LABELS = {
     easy: 'Dễ',
     medium: 'Trung bình',
@@ -225,6 +231,7 @@ const Game = (() => {
   }
 
   function _completeMatchWin() {
+    _vibrate('win');
     if (state && state.isTutorial) {
       state.isFinished = true;
       state.isPaused = false;
@@ -839,6 +846,7 @@ const Game = (() => {
           state.selectedCell = { row, col };
         }
         if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+        _vibrate('tap');
         save();
         if (onUpdate) onUpdate(state);
         return;
@@ -857,18 +865,18 @@ const Game = (() => {
             return;
           } else {
             // Selected digit is already completed (viewing mode): do not place!
-            // Just select the clicked cell
+            // Just select the clicked cell (pure selection - no disk write)
             state.selectedCell = { row, col };
             if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
-            save();
+            _vibrate('tap');
             if (onUpdate) onUpdate(state);
             return;
           }
         } else {
-          // Waiting for player to select next Tia chớp digit
+          // Waiting for player to select next Tia chớp digit (pure selection - no disk write)
           state.selectedCell = { row, col };
           if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
-          save();
+          _vibrate('tap');
           if (onUpdate) onUpdate(state);
           return;
         }
@@ -878,6 +886,7 @@ const Game = (() => {
     // Standard mode (Tia chớp off):
     state.selectedCell = { row, col };
     if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+    _vibrate('tap');
     if (onUpdate) onUpdate(state);
   }
 
@@ -926,6 +935,7 @@ const Game = (() => {
       pushUndo({ type: 'note', row, col, oldNotes });
       save();
       if (typeof Sound !== 'undefined' && Sound.playNote) Sound.playNote();
+      _vibrate('note');
       if (onUpdate) onUpdate(state);
       return;
     }
@@ -971,6 +981,7 @@ const Game = (() => {
       state.conflictCells = [...conflictSet];
       state.conflictId = (state.conflictId || 0) + 1;
       if (typeof Sound !== 'undefined' && Sound.playError) Sound.playError();
+      _vibrate('error');
       if (onUpdate) onUpdate(state);
       if (conflictTimer) clearTimeout(conflictTimer);
       const activeMatchId = state.matchId;
@@ -989,6 +1000,7 @@ const Game = (() => {
     pushUndo({ type: 'note', row, col, oldNotes });
     save();
     if (typeof Sound !== 'undefined' && Sound.playNote) Sound.playNote();
+    _vibrate('note');
     if (onUpdate) onUpdate(state);
   }
 
@@ -1003,6 +1015,7 @@ const Game = (() => {
     // If cell already has the correct number, don't overwrite
     if (oldValue === state.solution[i] && oldValue !== 0) {
       if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+      _vibrate('tap');
       if (onUpdate) onUpdate(state);
       return;
     }
@@ -1010,6 +1023,7 @@ const Game = (() => {
     // If same value already placed, do nothing
     if (oldValue === num) {
       if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+      _vibrate('tap');
       if (onUpdate) onUpdate(state);
       return;
     }
@@ -1046,6 +1060,7 @@ const Game = (() => {
       });
       save();
       if (typeof Sound !== 'undefined' && Sound.playError) Sound.playError();
+      _vibrate('error');
       if (onUpdate) onUpdate(state);
 
       // Check 3 mistakes limit (real matches only; tutorial sandbox never locks on mistakes)
@@ -1117,6 +1132,11 @@ const Game = (() => {
       } else if (Sound.playCorrect) {
         Sound.playCorrect(state.correctStreak);
       }
+    }
+    if (remainingForDigit === 0 || completedUnits.length > 0) {
+      _vibrate('complete');
+    } else {
+      _vibrate('correct');
     }
 
     if (onUpdate) onUpdate(state);
@@ -1316,6 +1336,7 @@ const Game = (() => {
     state.fastFillDigit = (state.fastFillDigit === num) ? null : num;
     state.selectedCell = null;
     if (typeof Sound !== 'undefined' && Sound.playTap) Sound.playTap();
+    _vibrate('tap');
     save();
     if (onUpdate) onUpdate(state);
   }

@@ -17,6 +17,7 @@ const Storage = (() => {
 
   // In-memory fallback if localStorage is blocked by browser security
   const memoryStore = {};
+  let settingsCache = null;
   let isLocalStorageAvailable = false;
   let storageWriteFailed = false;
   let fallbackEventFired = false;
@@ -123,6 +124,9 @@ const Storage = (() => {
   }
 
   function _remove(key) {
+    if (key === KEYS.SETTINGS) {
+      settingsCache = null;
+    }
     let removedFromLS = false;
     if (isLocalStorageAvailable) {
       try {
@@ -634,38 +638,70 @@ const Storage = (() => {
     return out;
   }
 
+  const VALID_MOBILE_VOLUMES = ['low', 'medium', 'high'];
+
   const DEFAULT_SETTINGS = {
     autoClearNotes: true,
     highlightSame: true,
     highlightMistakes: true,
-    fastFillDefault: false
+    fastFillDefault: false,
+    mobileVolume: 'medium',
+    hapticEnabled: true
   };
 
-  function getSettings() {
-    const s = _get(KEYS.SETTINGS);
-    const src = _isPlainObject(s) ? s : {};
+  function _normalizeMobileVolume(val) {
+    return (typeof val === 'string' && VALID_MOBILE_VOLUMES.includes(val)) ? val : 'medium';
+  }
+
+  function _sanitizeSettings(raw, fallbackExisting) {
+    const src = _isPlainObject(raw) ? raw : {};
+    const existing = _isPlainObject(fallbackExisting) ? fallbackExisting : null;
+    const kbSource = Object.prototype.hasOwnProperty.call(src, 'keybindings')
+      ? src.keybindings
+      : (existing ? existing.keybindings : undefined);
+    const volSource = Object.prototype.hasOwnProperty.call(src, 'mobileVolume')
+      ? src.mobileVolume
+      : (existing ? existing.mobileVolume : undefined);
+    const hapticSource = Object.prototype.hasOwnProperty.call(src, 'hapticEnabled')
+      ? src.hapticEnabled
+      : (existing ? existing.hapticEnabled : undefined);
     return {
       autoClearNotes: src.autoClearNotes !== false,
       highlightSame: src.highlightSame !== false,
       highlightMistakes: src.highlightMistakes !== false,
       fastFillDefault: src.fastFillDefault === true,
-      keybindings: _sanitizeKeybindings(src.keybindings)
+      mobileVolume: _normalizeMobileVolume(volSource),
+      hapticEnabled: hapticSource !== false,
+      keybindings: _sanitizeKeybindings(kbSource)
     };
+  }
+
+  function _cloneSettings(s) {
+    return {
+      autoClearNotes: s.autoClearNotes,
+      highlightSame: s.highlightSame,
+      highlightMistakes: s.highlightMistakes,
+      fastFillDefault: s.fastFillDefault,
+      mobileVolume: s.mobileVolume,
+      hapticEnabled: s.hapticEnabled,
+      keybindings: { ...s.keybindings }
+    };
+  }
+
+  function getSettings() {
+    if (!settingsCache) {
+      const s = _get(KEYS.SETTINGS);
+      settingsCache = _sanitizeSettings(s);
+    }
+    return _cloneSettings(settingsCache);
   }
 
   function saveSettings(s) {
     const src = _isPlainObject(s) ? s : {};
-    const existing = _get(KEYS.SETTINGS);
-    const kbSource = Object.prototype.hasOwnProperty.call(src, 'keybindings')
-      ? src.keybindings
-      : (_isPlainObject(existing) ? existing.keybindings : undefined);
-    _set(KEYS.SETTINGS, {
-      autoClearNotes: src.autoClearNotes !== false,
-      highlightSame: src.highlightSame !== false,
-      highlightMistakes: src.highlightMistakes !== false,
-      fastFillDefault: src.fastFillDefault === true,
-      keybindings: _sanitizeKeybindings(kbSource)
-    });
+    const existing = settingsCache || _get(KEYS.SETTINGS);
+    const clean = _sanitizeSettings(src, existing);
+    _set(KEYS.SETTINGS, clean);
+    settingsCache = clean;
   }
 
   function updateSetting(key, val) {
@@ -955,6 +991,7 @@ const Storage = (() => {
   }
 
   function resetAllData() {
+    settingsCache = null;
     clearGame();
     _remove(KEYS.PROFILE);
     _remove(KEYS.STATS);
@@ -1435,10 +1472,17 @@ const Storage = (() => {
         saveProfile(cleanProfile);
       }
 
-      // 3. Gameplay settings (including keybindings)
+      // 3. Gameplay settings (including keybindings, mobileVolume & hapticEnabled)
+      settingsCache = null;
       if (_isPlainObject(data.settings)) {
         saveSettings({
           ...data.settings,
+          mobileVolume: Object.prototype.hasOwnProperty.call(data.settings, 'mobileVolume')
+            ? data.settings.mobileVolume
+            : DEFAULT_SETTINGS.mobileVolume,
+          hapticEnabled: Object.prototype.hasOwnProperty.call(data.settings, 'hapticEnabled')
+            ? data.settings.hapticEnabled
+            : DEFAULT_SETTINGS.hapticEnabled,
           keybindings: data.settings.keybindings
         });
       }
